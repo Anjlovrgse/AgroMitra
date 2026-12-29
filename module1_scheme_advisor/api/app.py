@@ -9,6 +9,8 @@ from flask_cors import CORS
 import os
 import json
 import pickle
+import re
+import secrets
 from sentence_transformers import SentenceTransformer
 import faiss
 from dotenv import load_dotenv
@@ -16,6 +18,7 @@ import sys
 import sqlite3
 from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
+from itsdangerous import URLSafeTimedSerializer, BadSignature
 
 # Try to import Groq
 try:
@@ -41,7 +44,15 @@ CORS(app)  # Enable CORS for frontend
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VECTOR_DB_PATH = os.path.join(BASE_DIR, "../data/vector_db/")
 EMBEDDINGS_MODEL = "all-MiniLM-L6-v2"
-TOP_K = 3
+TOP_K = 4
+MAX_TOP_K = 20
+# Groq retires models regularly; set GROQ_MODEL in .env to switch without a code change.
+# Current list: https://console.groq.com/docs/models
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+
+# Signs login tokens. Without SECRET_KEY in .env, users must log in again after a restart.
+TOKEN_MAX_AGE = 7 * 24 * 60 * 60  # seconds
+token_serializer = URLSafeTimedSerializer(os.getenv("SECRET_KEY") or secrets.token_hex(32), salt="login")
 
 # =============================================
 # GLOBAL VARIABLES
@@ -185,6 +196,26 @@ def save_to_history(user_id, question, answer, llm_used):
     except Exception as e:
         print(f"Error saving history: {e}")
 
+def json_body():
+    """Request body as a dict; anything that is not a JSON object becomes {}"""
+    data = request.get_json(silent=True)
+    return data if isinstance(data, dict) else {}
+
+def text_field(data, name):
+    """A stripped string field from the request body, or None if missing / not text"""
+    value = data.get(name)
+    return value.strip() if isinstance(value, str) else None
+
+def current_user_id():
+    """
+    User id from the "Authorization: Bearer <token>" header.
+    Returns None when no token is sent; raises BadSignature if it is invalid or expired.
+    """
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return None
+    return token_serializer.loads(header[len("Bearer "):], max_age=TOKEN_MAX_AGE)
+
 # Initialize on startup
 init_db()
 rag_ready = initialize_rag_system()
@@ -197,12 +228,22 @@ def search_chunks(query, top_k=3):
     Search for relevant chunks
     """
     try:
-        query_embedding = embedding_model.encode([query])
+        # Questions naming no scheme ("How to apply?", "Required documents for schemes?") are
+        # too vague to match anything, so add the wording the scheme documents use.
+        # Questions about a named scheme, or about applying urea etc., are searched as typed.
+        search_query = query
+        lower_query = query.lower()
+        if (re.search(r"\b(apply|documents?)\b", lower_query)
+                and re.search(r"(\bapply|\bdocuments?|\b(for|the|these|any|government) schemes?)\W*$", lower_query)):
+            search_query += (" How to Apply: farmer agriculture scheme, State Portals, Aadhaar Card,"
+                             " Land Ownership Documents, Bank Passbook")
+            
+        query_embedding = embedding_model.encode([search_query])
         distances, indices = faiss_index.search(query_embedding.astype('float32'), top_k)
         
         results = []
         for i, idx in enumerate(indices[0]):
-            if idx < len(chunks):
+            if 0 <= idx < len(chunks):  # FAISS pads missing results with -1
                 results.append({
                     "chunk": chunks[idx],
                     "score": float(1 / (1 + distances[0][i])),  # Convert to similarity
@@ -214,6 +255,22 @@ def search_chunks(query, top_k=3):
     except Exception as e:
         print(f"Search error: {e}")
         return []
+
+def build_context(results):
+    """
+    Join each hit with the chunks before and after it. A chunk often starts mid-scheme, and
+    without the heading above it the LLM credits its steps to the wrong scheme.
+    """
+    wanted = sorted({i for r in results for i in range(r["index"] - 1, r["index"] + 2) if 0 <= i < len(chunks)})
+    excerpts = []
+    previous = None
+    for i in wanted:
+        if previous is not None and i == previous + 1:
+            excerpts[-1] += " " + chunks[i]
+        else:
+            excerpts.append(chunks[i])
+        previous = i
+    return "\n\n".join(f"[Excerpt {n}]\n{text}" for n, text in enumerate(excerpts, 1))
 
 def generate_answer(query, context_chunks):
     """
@@ -228,7 +285,7 @@ def generate_answer(query, context_chunks):
         }
     
     # Prepare context
-    context = "\n\n".join([c["chunk"] for c in context_chunks])
+    context = build_context(context_chunks)
     
     # Create prompt
     prompt = f"""You are a helpful agricultural advisor. Answer the farmer's question based ONLY on the context below.
@@ -242,21 +299,26 @@ Instructions:
 - Answer in simple, clear language
 - Only use information from the context
 - If not in context, say "I don't have information about that in the available schemes"
+- CRITICAL: If the user asks about applying for a scheme, DO NOT provide instructions on applying pesticides or farming techniques.
 - Be specific about scheme names, eligibility, benefits
 - Mention how to apply if relevant
+- Each excerpt can cover several schemes. Give steps, documents or amounts for a scheme only if they appear under that scheme's own name; if you cannot tell which scheme they belong to, leave them out
+- If the context gives different figures for the same thing, mention both and tell the farmer to check the official portal
 - Keep answer concise but complete
+- Use short paragraphs or "-" bullet points; never use tables or HTML tags
 
 Answer:"""
     
     try:
         completion = groq_client.chat.completions.create(
-            model="llama-3.1-8b-instant",
+            model=GROQ_MODEL,
             messages=[
                 {"role": "system", "content": "You are a helpful agricultural advisor helping farmers understand government schemes."},
                 {"role": "user", "content": prompt}
             ],
             temperature=0.3,
-            max_tokens=500
+            max_tokens=1024,
+            extra_body={"reasoning_effort": "low"} if "gpt-oss" in GROQ_MODEL else None
         )
         
         return {
@@ -266,8 +328,9 @@ Answer:"""
         }
     
     except Exception as e:
+        print(f"Groq error: {e}")
         return {
-            "answer": f"Error generating answer: {str(e)}. Here is the relevant context:",
+            "answer": "The AI answer service is unavailable right now. Here are relevant excerpts from the scheme documents:",
             "context": [c["chunk"][:300] + "..." if len(c["chunk"]) > 300 else c["chunk"] for c in context_chunks],
             "llm_used": False,
             "error": str(e)
@@ -283,7 +346,7 @@ def home():
     Home endpoint - API info
     """
     return jsonify({
-        "message": "🌾 Government Scheme Advisor API",
+        "message": "AgroMitra API",
         "version": "1.0",
         "status": "active" if rag_ready else "initialization_failed",
         "components": {
@@ -297,9 +360,9 @@ def home():
             "/health": "GET - Health check",
             "/register": "POST - Create a new user account",
             "/login": "POST - Login via username and password",
-            "/ask": "POST - Ask a question (body: {\"question\": \"...\", \"user_id\": 1})",
+            "/ask": "POST - Ask a question (body: {\"question\": \"...\"}, optional login token)",
             "/search": "POST - Search only (body: {\"query\": \"...\"})",
-            "/history": "GET - Get search history logs",
+            "/history": "GET - Your own search history (login token required)",
             "/stats": "GET - Database statistics"
         },
         "documentation": "Send POST to /ask with JSON: {\"question\": \"What is PM-KISAN?\"}"
@@ -331,15 +394,14 @@ def health():
 @app.route('/register', methods=['POST'])
 def register():
     """Register a new user account"""
-    data = request.get_json()
-    if not data or 'username' not in data or 'password' not in data:
+    data = json_body()
+    username = text_field(data, 'username')
+    password = text_field(data, 'password')
+    if not username or not password:
         return jsonify({"success": False, "error": "Missing username or password"}), 400
-        
-    username = data['username'].strip()
-    password = data['password'].strip()
     
     if len(username) < 3 or len(password) < 4:
-        return jsonify({"success": False, "error": "Username must be > 3 chars and password > 4 chars"}), 400
+        return jsonify({"success": False, "error": "Username needs at least 3 characters and password at least 4"}), 400
         
     try:
         db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
@@ -349,6 +411,7 @@ def register():
         # Check if username exists
         c.execute("SELECT id FROM users WHERE username = ?", (username,))
         if c.fetchone():
+            conn.close()
             return jsonify({"success": False, "error": "Username already taken"}), 409
             
         hashed_pw = generate_password_hash(password)
@@ -361,7 +424,8 @@ def register():
         return jsonify({
             "success": True, 
             "message": "Registration successful",
-            "user": {"id": user_id, "username": username}
+            "user": {"id": user_id, "username": username},
+            "token": token_serializer.dumps(user_id)
         }), 201
         
     except Exception as e:
@@ -370,12 +434,11 @@ def register():
 @app.route('/login', methods=['POST'])
 def login():
     """Authenticate a user"""
-    data = request.get_json()
-    if not data or 'username' not in data or 'password' not in data:
+    data = json_body()
+    username = text_field(data, 'username')
+    password = text_field(data, 'password')
+    if not username or not password:
         return jsonify({"success": False, "error": "Missing username or password"}), 400
-        
-    username = data['username'].strip()
-    password = data['password'].strip()
     
     try:
         db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
@@ -391,7 +454,8 @@ def login():
             return jsonify({
                 "success": True, 
                 "message": "Login successful",
-                "user": {"id": user['id'], "username": user['username']}
+                "user": {"id": user['id'], "username": user['username']},
+                "token": token_serializer.dumps(user['id'])
             }), 200
         else:
             return jsonify({"success": False, "error": "Invalid username or password"}), 401
@@ -414,23 +478,16 @@ def ask():
     
     try:
         # Get JSON data
-        data = request.get_json()
+        question = text_field(json_body(), 'question')
         
-        if not data:
-            return jsonify({
-                "success": False,
-                "error": "No JSON data provided"
-            }), 400
-        
-        if 'question' not in data:
+        if question is None:
             return jsonify({
                 "success": False,
                 "error": "Missing 'question' field in request",
                 "example": {"question": "What is PM-KISAN scheme?"}
             }), 400
         
-        question = data['question'].strip()
-        user_id = data.get('user_id') # Optional user ID
+        user_id = current_user_id()  # None when asking without logging in
         
         if not question:
             return jsonify({
@@ -473,6 +530,8 @@ def ask():
         
         return jsonify(response), 200
     
+    except BadSignature:
+        return jsonify({"success": False, "error": "Session expired. Please log in again."}), 401
     except Exception as e:
         return jsonify({
             "success": False,
@@ -492,16 +551,21 @@ def search():
         }), 503
     
     try:
-        data = request.get_json()
+        data = json_body()
+        query = text_field(data, 'query')
         
-        if not data or 'query' not in data:
+        if not query:
             return jsonify({
                 "success": False,
                 "error": "Missing 'query' field in request"
             }), 400
         
-        query = data['query'].strip()
         top_k = data.get('top_k', TOP_K)
+        if type(top_k) is not int or not 1 <= top_k <= MAX_TOP_K:
+            return jsonify({
+                "success": False,
+                "error": f"'top_k' must be a whole number from 1 to {MAX_TOP_K}"
+            }), 400
         
         # Search
         results = search_chunks(query, top_k)
@@ -522,18 +586,22 @@ def search():
 @app.route('/history', methods=['GET'])
 def get_history():
     """
-    Get backend search history from database
+    Get the logged-in user's search history from database
     """
     try:
+        user_id = current_user_id()
+        if user_id is None:
+            return jsonify({"success": False, "error": "Login required"}), 401
+        
         db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
         conn = sqlite3.connect(db_path)
         conn.row_factory = sqlite3.Row
         c = conn.cursor()
         
         # Get optional limit, default to 50
-        limit = request.args.get('limit', 50, type=int)
+        limit = max(1, min(request.args.get('limit', 50, type=int), 200))
         
-        c.execute("SELECT * FROM history ORDER BY timestamp DESC LIMIT ?", (limit,))
+        c.execute("SELECT * FROM history WHERE user_id = ? ORDER BY timestamp DESC LIMIT ?", (user_id, limit))
         rows = c.fetchall()
         
         history = []
@@ -554,6 +622,8 @@ def get_history():
             "history": history
         }), 200
         
+    except BadSignature:
+        return jsonify({"success": False, "error": "Session expired. Please log in again."}), 401
     except Exception as e:
         return jsonify({
             "success": False,
@@ -628,13 +698,13 @@ if __name__ == '__main__':
         print("\n⚠️  API will start but will return errors until fixed!\n")
     else:
         print("\n" + "="*60)
-        print("💬 GOVERNMENT SCHEME ADVISOR API")
+        print("AGROMITRA API")
         print("="*60)
         print(f"\n📊 Database Statistics:")
         print(f"   - Chunks: {len(chunks)}")
         print(f"   - Vectors: {faiss_index.ntotal}")
         print(f"   - Model: {EMBEDDINGS_MODEL}")
-        print(f"   - LLM: {'Groq Llama 3.1 ✅' if groq_client else 'Not available ⚠️'}")
+        print(f"   - LLM: {f'Groq {GROQ_MODEL} ✅' if groq_client else 'Not available ⚠️'}")
         print(f"\n🌐 API Endpoints:")
         print(f"   - GET  /         - API info")
         print(f"   - GET  /health   - Health check")
@@ -649,9 +719,10 @@ if __name__ == '__main__':
         print("="*60 + "\n")
     
     # Run Flask app
+    # The debugger can run code sent to it, so it is off and only this PC can connect by default
     app.run(
-        debug=True,
-        host='0.0.0.0',
+        debug=os.getenv("FLASK_DEBUG") == "1",
+        host=os.getenv("HOST", "127.0.0.1"),
         port=5000,
         use_reloader=False  # Prevent double initialization
     )

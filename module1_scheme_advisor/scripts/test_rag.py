@@ -26,9 +26,11 @@ load_dotenv()
 # =============================================
 # CONFIGURATION
 # =============================================
-VECTOR_DB_PATH = "../data/vector_db/"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+VECTOR_DB_PATH = os.path.join(BASE_DIR, "../data/vector_db/")
 EMBEDDINGS_MODEL = "all-MiniLM-L6-v2"
-TOP_K = 3  # Number of relevant chunks to retrieve
+GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+TOP_K = 5  # Number of relevant chunks to retrieve
 
 # =============================================
 # LOAD VECTOR DATABASE
@@ -107,7 +109,7 @@ def search_similar_chunks(query, embedding_model, faiss_index, chunks, top_k=3):
         # Get relevant chunks
         results = []
         for i, idx in enumerate(indices[0]):
-            if idx < len(chunks):  # Validate index
+            if 0 <= idx < len(chunks):  # Validate index
                 results.append({
                     "chunk": chunks[idx],
                     "distance": float(distances[0][i]),
@@ -126,7 +128,7 @@ def search_similar_chunks(query, embedding_model, faiss_index, chunks, top_k=3):
 # =============================================
 def generate_answer_with_groq(query, context_chunks):
     """
-    Generate answer using Groq LLM (Llama 3)
+    Generate answer using Groq LLM
     """
     # Check if Groq is available
     if not GROQ_AVAILABLE:
@@ -139,7 +141,7 @@ def generate_answer_with_groq(query, context_chunks):
         print("\n⚠️  GROQ_API_KEY not found in environment!")
         print("💡 To use Groq LLM:")
         print("   1. Get free API key from: https://console.groq.com")
-        print("   2. Create .env file in module3_scheme_advisor/ folder")
+        print("   2. Create .env file in module1_scheme_advisor/ folder")
         print("   3. Add: GROQ_API_KEY=your_key_here")
         print("\n   Showing context without LLM generation...\n")
         return None
@@ -177,13 +179,14 @@ Answer:"""
         print("   🤖 Generating answer with Groq LLM...")
         
         completion = client.chat.completions.create(
-            model="llama-3.1-8b-instant",  # Fast and free
+            model=GROQ_MODEL,
             messages=[
                 {"role": "system", "content": "You are a helpful agricultural advisor helping farmers understand government schemes."},
                 {"role": "user", "content": prompt}
             ],
             temperature=0.3,  # Low temperature for factual responses
-            max_tokens=500
+            max_tokens=1024,
+            extra_body={"reasoning_effort": "low"} if "gpt-oss" in GROQ_MODEL else None
         )
         
         return completion.choices[0].message.content
