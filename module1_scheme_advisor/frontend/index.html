@@ -1,1343 +1,1130 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Scheme Advisor AI - Dashboard</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <title>AgroMitra</title>
+    <script>
+        // Set the theme before the page paints, so it never flashes the wrong one
+        document.documentElement.dataset.theme = localStorage.getItem('theme')
+            || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
+        /* --- Colours --- */
+        :root {
+            color-scheme: light;
+            --page: #f5f7f4;
+            --surface: #ffffff;
+            --line: #d5ddd4;
+            --control-line: #84937f;
+            --text: #1b2a21;
+            --muted: #55645a;
+            --accent: #1f6b45;
+            --accent-hover: #175536;
+            --on-accent: #ffffff;
+            --tint: #e2ede3;
+            --error: #b3261e;
+            --mustard: #e0a526;
+        }
+
+        [data-theme="dark"] {
+            color-scheme: dark;
+            --page: #18231d;
+            --surface: #213028;
+            --line: #37493f;
+            --control-line: #71867a;
+            --text: #e7ede8;
+            --muted: #a9b8ae;
+            --accent: #82c79c;
+            --accent-hover: #9bd6b1;
+            --on-accent: #12261b;
+            --tint: #2c4035;
+            --error: #ffb4a9;
+        }
+
+        /* --- Base --- */
         * {
             margin: 0;
             padding: 0;
             box-sizing: border-box;
-            font-family: 'Inter', sans-serif;
         }
 
-        :root {
-            --bg-color: #f7f9fa;
-            --sidebar-bg: #ffffff;
-            --right-panel-bg: #ffffff;
-            --text-dark: #1a1a1a;
-            --text-gray: #6b7280;
-            --border-color: #e5e7eb;
-            --primary: #2563eb;
-            --primary-hover: #1d4ed8;
-            --user-bubble: #2563eb;
-            --bot-bubble: #ffffff;
-            --success-green: #dcfce7;
-            --success-text: #166534;
-            --warning-bg: #111827;
-            --warning-text: #fef08a;
+        [hidden] {
+            display: none !important;
         }
 
         body {
-            background-color: var(--bg-color);
-            color: var(--text-dark);
             height: 100vh;
+            height: 100dvh;
+            background: var(--page);
+            color: var(--text);
+            font: 400 16px/1.55 'Mukta', 'Nirmala UI', 'Segoe UI', sans-serif;
+        }
+
+        button,
+        input {
+            font: inherit;
+            color: inherit;
+        }
+
+        button {
+            background: none;
+            border: 0;
+            cursor: pointer;
+        }
+
+        a {
+            color: var(--accent);
+        }
+
+        h1,
+        h2,
+        h3 {
+            line-height: 1.25;
+            font-weight: 600;
+        }
+
+        :focus-visible {
+            outline: 2px solid var(--accent);
+            outline-offset: 2px;
+        }
+
+        .icon {
+            width: 20px;
+            height: 20px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.75;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            flex-shrink: 0;
+        }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            min-height: 44px;
+            padding: 8px 18px;
+            border: 1px solid var(--control-line);
+            border-radius: 6px;
+            font-weight: 500;
+            color: var(--text);
+            text-decoration: none;
+        }
+
+        .btn:hover {
+            background: var(--tint);
+        }
+
+        .btn.primary {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: var(--on-accent);
+        }
+
+        .btn.primary:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: default;
+        }
+
+        .icon-btn {
+            width: 44px;
+            height: 44px;
+            display: grid;
+            place-items: center;
+            border-radius: 6px;
+            color: var(--muted);
+        }
+
+        .icon-btn:hover {
+            background: var(--tint);
+            color: var(--text);
+        }
+
+        .text-field {
+            width: 100%;
+            min-height: 46px;
+            padding: 8px 14px;
+            background: var(--surface);
+            border: 1px solid var(--control-line);
+            border-radius: 6px;
+        }
+
+        .text-field::placeholder,
+        .composer input::placeholder {
+            color: var(--muted);
+            opacity: 1;
+        }
+
+        /* The switch shows the theme it will change to */
+        [data-theme="light"] .sun,
+        [data-theme="dark"] .moon {
+            display: none;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 19px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .brand svg {
+            width: 28px;
+            height: 28px;
+        }
+
+        /* --- Login --- */
+        #loginOverlay {
+            min-height: 100%;
+            display: grid;
+            grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+        }
+
+        .login-art {
+            position: relative;
             overflow: hidden;
+            background: #dfe9d6;
+            color: #173a27;
+            padding: 40px 48px;
+        }
+
+        .login-art svg.fields {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        .login-art .brand,
+        .login-art h1 {
+            position: relative;
+        }
+
+        .login-art h1 {
+            margin-top: 72px;
+            max-width: 11em;
+            font-size: clamp(32px, 3.6vw, 48px);
+            line-height: 1.12;
+            font-weight: 700;
+            text-wrap: balance;
+        }
+
+        [data-theme="dark"] .login-art {
+            background: #22382c;
+            color: #e7ede8;
+        }
+
+        [data-theme="dark"] .login-art .fields {
+            filter: brightness(0.62);
+        }
+
+        .login-panel {
+            position: relative;
+            display: grid;
+            place-items: center;
+            padding: 72px 32px;
+        }
+
+        .login-panel .icon-btn {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+        }
+
+        .login-box {
+            width: 100%;
+            max-width: 360px;
+        }
+
+        .login-box h2 {
+            font-size: 28px;
+        }
+
+        .login-box > p {
+            margin: 4px 0 28px;
+            color: var(--muted);
+        }
+
+        .login-box label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .field {
+            position: relative;
+            margin-bottom: 18px;
+        }
+
+        #passwordInput {
+            padding-right: 72px;
+        }
+
+        .password-toggle {
+            position: absolute;
+            right: 4px;
+            bottom: 3px;
+            min-height: 40px;
+            padding: 0 12px;
+            font-size: 15px;
+            font-weight: 500;
+            color: var(--accent);
+        }
+
+        .login-box .btn {
+            width: 100%;
+        }
+
+        .auth-toggle {
+            margin-top: 16px;
+            min-height: 44px;
+            color: var(--accent);
+            text-decoration: underline;
+            text-underline-offset: 3px;
+        }
+
+        .auth-error {
+            display: none;
+            margin-bottom: 16px;
+            color: var(--error);
+            font-weight: 500;
+        }
+
+        /* --- Header --- */
+        #appContainer {
+            height: 100%;
             display: flex;
             flex-direction: column;
         }
 
-        /* --- Global Login Overlay --- */
-        #loginOverlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            background: rgba(17, 24, 39, 0.95);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1000;
-            transition: opacity 0.5s ease, visibility 0.5s ease;
-        }
-
-        .login-box {
-            background: white;
-            padding: 40px;
-            border-radius: 16px;
-            text-align: center;
-            width: 90%;
-            max-width: 400px;
-        }
-
-        .login-input {
-            width: 100%;
-            padding: 12px;
-            margin-bottom: 15px;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            background: #f9fafb;
-            font-size: 14px;
-            outline: none;
-        }
-
-        .login-btn {
-            width: 100%;
-            padding: 12px;
-            border-radius: 8px;
-            border: none;
-            background: var(--primary);
-            color: white;
-            font-weight: 600;
-            cursor: pointer;
-            margin-bottom: 15px;
-        }
-
-        .auth-toggle {
-            font-size: 14px;
-            color: var(--primary);
-            cursor: pointer;
-            text-decoration: underline;
-        }
-
-        .auth-error {
-            color: #ef4444;
-            font-size: 14px;
-            margin-bottom: 15px;
-            display: none;
-        }
-
-        /* --- Top Navigation Bar --- */
         .navbar {
-            height: 64px;
-            background: white;
-            border-bottom: 1px solid var(--border-color);
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            padding: 0 24px;
+            gap: 40px;
+            padding: 0 20px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--line);
             flex-shrink: 0;
-            z-index: 50;
-        }
-
-        .nav-logo {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 12px;
-        }
-
-        .logo-icon {
-            width: 32px;
-            height: 32px;
-            background: var(--primary);
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: bold;
-            font-size: 18px;
-        }
-
-        .nav-logo-text h1 {
-            font-size: 16px;
-            font-weight: 700;
-            color: #111827;
-        }
-
-        .nav-logo-text p {
-            font-size: 12px;
-            color: var(--text-gray);
         }
 
         .nav-links {
             display: flex;
-            gap: 30px;
-            height: 100%;
+            gap: 28px;
         }
 
         .nav-link {
-            text-decoration: none;
-            color: var(--text-gray);
-            font-size: 14px;
+            height: 60px;
+            border-bottom: 3px solid transparent;
+            border-top: 3px solid transparent;
+            color: var(--muted);
             font-weight: 500;
-            display: flex;
-            align-items: center;
-            border-bottom: 2px solid transparent;
-            cursor: pointer;
-            transition: color 0.2s;
         }
 
         .nav-link:hover {
-            color: var(--text-dark);
+            color: var(--text);
         }
 
         .nav-link.active {
-            color: var(--primary);
-            border-bottom: 2px solid var(--primary);
+            color: var(--text);
+            border-bottom-color: var(--accent);
         }
 
         .nav-user {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
-
-        .bell-icon {
-            width: 36px;
-            height: 36px;
-            background: #f3f4f6;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: var(--text-gray);
-            cursor: pointer;
-        }
-
-        .user-text {
-            text-align: right;
-        }
-
-        .user-name {
-            font-size: 14px;
-            font-weight: 600;
-            color: #111827;
-        }
-
-        .user-id {
-            font-size: 12px;
-            color: var(--text-gray);
-        }
-
-        .user-avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 8px;
-            background: #fed7aa;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-weight: 600;
-            color: #9a3412;
-            cursor: pointer;
-        }
-
-        /* --- App Container & Views --- */
-        .app-container {
-            display: flex;
-            flex: 1;
-            opacity: 0;
-            overflow: hidden;
-            transition: opacity 0.3s;
-        }
-
-        /* Tab functionality */
-        .view-panel {
-            display: none;
-            flex: 1;
-            overflow-y: auto;
-            background: var(--bg-color);
-        }
-
-        .view-panel.active-view {
-            display: flex;
-        }
-
-        /* --- Dashboard View Styles --- */
-        #dashboardView {
-            flex-direction: column;
-            padding: 40px;
-            background: #f3f4f6;
-        }
-
-        .dash-header {
-            margin-bottom: 30px;
-        }
-
-        .dash-header h2 {
-            font-size: 28px;
-            font-weight: 700;
-            color: #111827;
-        }
-
-        .dash-header p {
-            color: var(--text-gray);
-            margin-top: 5px;
-        }
-
-        .dash-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 24px;
-        }
-
-        .dash-card {
-            background: white;
-            border-radius: 16px;
-            padding: 24px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-            border: 1px solid var(--border-color);
-        }
-
-        .card-title {
-            font-size: 14px;
-            font-weight: 700;
-            color: #9ca3af;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 20px;
+            margin-left: auto;
             display: flex;
             align-items: center;
             gap: 8px;
         }
 
-        .stat-huge {
-            font-size: 36px;
-            font-weight: 700;
-            color: #111827;
-            margin-bottom: 8px;
-        }
-
-        .stat-sub {
-            font-size: 14px;
-            color: var(--text-gray);
-        }
-
-        .timeline-item {
-            display: flex;
-            gap: 16px;
-            margin-bottom: 16px;
-            position: relative;
-        }
-
-        .timeline-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background: #eff6ff;
-            color: var(--primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 2;
-            flex-shrink: 0;
-        }
-
-        .timeline-content h4 {
-            font-size: 14px;
-            color: #111827;
-        }
-
-        .timeline-content p {
-            font-size: 13px;
-            color: var(--text-gray);
-            margin-top: 4px;
-        }
-
-        .dash-weather {
-            background: linear-gradient(135deg, #2563eb, #1d4ed8);
-            color: white;
-        }
-
-        .dash-weather .card-title {
-            color: #bfdbfe;
-        }
-
-        .dash-weather .stat-huge {
-            color: white;
-        }
-
-        .dash-weather .stat-sub {
-            color: #e0e7ff;
-        }
-
-        /* --- Knowledge Base View Styles --- */
-        #knowledgeView {
-            padding: 40px;
-        }
-
-        .kb-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 30px;
-        }
-
-        .kb-search {
-            padding: 12px 20px;
-            border-radius: 100px;
-            border: 1px solid var(--border-color);
-            width: 300px;
-            outline: none;
-            font-size: 14px;
-        }
-
-        .kb-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 24px;
-        }
-
-        .kb-card {
-            background: white;
-            border-radius: 12px;
-            padding: 20px;
-            border: 1px solid var(--border-color);
-            cursor: pointer;
-            transition: transform 0.2s, box-shadow 0.2s;
-        }
-
-        .kb-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
-        }
-
-        .kb-card .icon {
-            font-size: 24px;
-            margin-bottom: 16px;
-        }
-
-        .kb-card h3 {
-            font-size: 16px;
-            font-weight: 600;
-            margin-bottom: 8px;
-        }
-
-        .kb-card p {
-            font-size: 13px;
-            color: var(--text-gray);
-            line-height: 1.5;
-        }
-
-        /* --- Support View Styles --- */
-        #supportView {
-            padding: 40px;
-            gap: 40px;
-        }
-
-        .faq-section {
-            flex: 2;
-        }
-
-        .contact-section {
-            flex: 1;
-        }
-
-        .accordion {
-            background: white;
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
+        .user-name {
+            max-width: 180px;
             overflow: hidden;
-            margin-bottom: 20px;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 500;
+            margin: 0 8px;
         }
 
-        .acc-header {
-            padding: 16px 20px;
-            background: #f9fafb;
-            font-weight: 600;
-            font-size: 15px;
-            cursor: pointer;
-            border-bottom: 1px solid var(--border-color);
+        .nav-user .btn {
+            min-height: 38px;
+            padding: 4px 14px;
         }
 
-        .acc-body {
-            padding: 16px 20px;
-            font-size: 14px;
-            color: var(--text-gray);
-            line-height: 1.6;
+        .mobile-only {
+            display: none;
         }
 
-        .contact-card {
-            background: white;
-            padding: 24px;
-            border-radius: 12px;
-            border: 1px solid var(--border-color);
-            text-align: center;
-            margin-bottom: 20px;
+        /* --- Views --- */
+        .views {
+            flex: 1;
+            min-height: 0;
+            display: flex;
         }
 
-        .contact-card h3 {
-            font-size: 20px;
-            color: var(--primary);
-            margin: 12px 0;
-        }
-
-        /* --- Advisor View (Left Sidebar, Chat, Right Panel) --- */
-        #advisorView {
+        .view-panel {
             display: none;
             flex: 1;
-            overflow: hidden;
+            min-width: 0;
+            overflow-y: auto;
+        }
+
+        .view-panel.active-view {
+            display: block;
         }
 
         #advisorView.active-view {
             display: flex;
+            overflow: hidden;
         }
 
+        /* --- Chat sidebar --- */
         .sidebar {
-            width: 280px;
-            background: var(--sidebar-bg);
-            border-right: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            padding: 24px 20px;
-            overflow-y: auto;
+            width: 264px;
             flex-shrink: 0;
+            padding: 20px 16px;
+            border-right: 1px solid var(--line);
+            overflow-y: auto;
         }
 
-        .new-chat-btn {
-            background: var(--primary);
-            color: white;
-            border: none;
-            padding: 12px 16px;
-            border-radius: 8px;
-            font-size: 14px;
-            font-weight: 500;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            cursor: pointer;
-            margin-bottom: 30px;
-            transition: background 0.2s;
+        .sidebar .btn {
+            width: 100%;
+            background: var(--surface);
         }
 
-        .new-chat-btn:hover {
-            background: var(--primary-hover);
+        .sidebar .btn:hover {
+            background: var(--tint);
         }
 
-        .sidebar-section {
-            margin-bottom: 24px;
-        }
-
-        .sidebar-title {
-            font-size: 11px;
-            font-weight: 700;
-            color: #9ca3af;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 12px;
+        .sidebar h2 {
+            margin: 28px 8px 8px;
+            font-size: 15px;
+            color: var(--muted);
         }
 
         .sidebar-item {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 12px;
-            border-radius: 8px;
-            font-size: 13px;
-            color: var(--text-dark);
-            font-weight: 500;
-            cursor: pointer;
-            transition: background 0.2s;
-            margin-bottom: 4px;
+            display: block;
+            width: 100%;
+            padding: 8px;
+            border-radius: 6px;
+            text-align: left;
+            font-size: 15px;
+            line-height: 1.4;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .sidebar-item:hover {
-            background: #f3f4f6;
+            background: var(--tint);
         }
 
-        .sidebar-item.active {
-            background: #eff6ff;
-            color: var(--primary);
+        .sidebar-empty {
+            padding: 0 8px;
+            font-size: 15px;
+            color: var(--muted);
         }
 
-        .item-icon {
-            color: #9ca3af;
-            font-size: 16px;
-        }
-
-        .sidebar-item.active .item-icon {
-            color: var(--primary);
-        }
-
-        .pro-tip {
-            margin-top: auto;
-            background: #f9fafb;
-            border-radius: 12px;
-            padding: 16px;
-        }
-
-        .pro-tip-title {
-            font-size: 12px;
-            font-weight: 700;
-            color: #111827;
-            margin-bottom: 8px;
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .pro-tip-text {
-            font-size: 12px;
-            color: var(--text-gray);
-            line-height: 1.5;
-        }
-
+        /* --- Conversation --- */
         .chat-area {
             flex: 1;
+            min-width: 0;
             display: flex;
             flex-direction: column;
-            background: var(--bg-color);
-            position: relative;
         }
 
         .chat-messages {
             flex: 1;
             overflow-y: auto;
-            padding: 30px 40px;
+            scrollbar-gutter: stable;
+            padding: 32px 24px 16px;
         }
 
-        .message {
-            display: flex;
-            margin-bottom: 24px;
-            gap: 16px;
-            max-width: 85%;
-            animation: fadeIn 0.3s ease;
-        }
-
-        @keyframes fadeIn {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        .message.bot {
-            align-self: flex-start;
-        }
-
-        .message.user {
-            align-self: flex-end;
+        .chat-messages > *,
+        .composer-wrap > * {
+            max-width: 720px;
             margin-left: auto;
-            flex-direction: row-reverse;
+            margin-right: auto;
         }
 
-        .avatar {
-            width: 36px;
-            height: 36px;
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
+        .empty-state {
+            padding-top: 6vh;
         }
 
-        .bot .avatar {
-            background: var(--primary);
-            color: white;
+        .chat-messages:has(.message) .empty-state {
+            display: none;
+        }
+
+        .empty-state h2 {
+            font-size: 32px;
+        }
+
+        .empty-state p {
+            margin: 8px 0 28px;
+            color: var(--muted);
             font-size: 18px;
         }
 
-        .user .avatar {
-            background: #e5e7eb;
-            color: var(--text-gray);
-            font-size: 14px;
-            font-weight: bold;
-        }
-
-        .bubble-wrapper {
+        .starter {
             display: flex;
-            flex-direction: column;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            width: 100%;
+            min-height: 54px;
+            padding: 10px 0;
+            border-top: 1px solid var(--line);
+            text-align: left;
+            font-size: 17px;
         }
 
-        .user .bubble-wrapper {
-            align-items: flex-end;
+        .starter:last-child {
+            border-bottom: 1px solid var(--line);
         }
 
-        .bubble {
-            padding: 16px 20px;
-            border-radius: 16px;
+        .starter .icon {
+            color: var(--muted);
+        }
+
+        .starter:hover,
+        .starter:hover .icon {
+            color: var(--accent);
+        }
+
+        .message {
+            margin-bottom: 28px;
+            scroll-margin-top: 20px;
+        }
+
+        .message.user {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .message.user .bubble {
+            max-width: 85%;
+            padding: 10px 16px;
+            background: var(--tint);
+            border-radius: 14px 14px 4px 14px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        .message-head {
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .message-head time {
+            margin-left: 8px;
             font-size: 14px;
+            font-weight: 400;
+            color: var(--muted);
+        }
+
+        .message.bot .bubble {
+            font-size: 17px;
             line-height: 1.6;
+            overflow-wrap: anywhere;
         }
 
-        .bot .bubble {
-            background: var(--bot-bubble);
-            color: var(--text-dark);
-            border: 1px solid var(--border-color);
-            border-top-left-radius: 4px;
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+        .bubble > * + * {
+            margin-top: 12px;
         }
 
-        .user .bubble {
-            background: var(--user-bubble);
-            color: white;
-            border-top-right-radius: 4px;
+        .bubble h3 {
+            margin-top: 22px;
+            font-size: 18px;
         }
 
-        .message-time {
-            font-size: 11px;
-            color: #9ca3af;
-            margin-top: 6px;
-            text-transform: uppercase;
+        .bubble h3:first-child {
+            margin-top: 0;
+        }
+
+        .bubble ul,
+        .bubble ol {
+            padding-left: 24px;
+        }
+
+        .bubble li {
+            margin-top: 4px;
+        }
+
+        .bubble li::marker {
+            color: var(--muted);
         }
 
         .suggestion-chips {
             display: flex;
-            gap: 10px;
-            margin-top: 16px;
             flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 18px;
         }
 
         .chip {
-            background: #eff6ff;
-            color: var(--primary);
-            border: 1px solid #bfdbfe;
-            border-radius: 100px;
-            padding: 8px 16px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
+            min-height: 38px;
+            padding: 4px 14px;
+            border: 1px solid var(--control-line);
+            border-radius: 6px;
+            font-size: 15px;
+            color: var(--accent);
         }
 
         .chip:hover {
-            background: #dbeafe;
+            background: var(--tint);
         }
 
-        .sample-questions-container {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 20px;
-            flex-wrap: wrap;
+        .typing {
+            color: var(--muted);
         }
 
-        .sample-chip {
-            background: #ffffff;
-            color: #0d9488;
-            border: 1px solid #0d9488;
-            border-radius: 100px;
-            padding: 8px 16px;
-            font-size: 13px;
-            font-weight: 500;
-            cursor: pointer;
-            transition: all 0.2s;
+        .typing::after {
+            content: '';
+            display: inline-block;
+            width: 1.2em;
+            text-align: left;
+            animation: dots 1.5s steps(1) infinite;
         }
 
-        .sample-chip:hover {
-            background: #f0fdfa;
+        @keyframes dots {
+            0% { content: ''; }
+            25% { content: '.'; }
+            50% { content: '..'; }
+            75% { content: '...'; }
         }
 
-        .chat-input-container {
-            padding: 24px 40px;
-            background: transparent;
+        /* Same gutter as the messages above, so both columns line up */
+        .composer-wrap {
+            overflow: hidden;
+            scrollbar-gutter: stable;
+            padding: 8px 24px 16px;
         }
 
-        .input-bar {
-            display: flex;
-            align-items: center;
-            background: white;
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 8px 16px;
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-        }
-
-        .input-bar input {
-            flex: 1;
-            border: none;
-            outline: none;
-            padding: 12px 8px;
-            font-size: 14px;
-            color: var(--text-dark);
-            background: transparent;
-        }
-
-        .input-actions {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .action-icon {
-            color: var(--text-gray);
-            cursor: pointer;
-            font-size: 18px;
-        }
-
-        .action-icon:hover {
-            color: var(--text-dark);
-        }
-
-        .send-pill {
-            background: var(--primary);
-            color: white;
-            border: none;
-            width: 36px;
-            height: 36px;
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .send-pill:disabled {
-            background: #93c5fd;
-            cursor: not-allowed;
-        }
-
-        .send-pill:hover:not(:disabled) {
-            background: var(--primary-hover);
-        }
-
-        .right-panel {
-            width: 320px;
-            background: var(--right-panel-bg);
-            border-left: 1px solid var(--border-color);
-            padding: 24px;
-            overflow-y: auto;
-            flex-shrink: 0;
-        }
-
-        .panel-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-        }
-
-        .panel-header h2 {
-            font-size: 16px;
-            font-weight: 700;
-            color: var(--text-dark);
-        }
-
-        .scheme-card {
-            border: 1px solid var(--border-color);
-            border-radius: 12px;
-            padding: 20px;
-            margin-bottom: 20px;
-            background: white;
-            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-        }
-
-        .scheme-card-header {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 20px;
-            align-items: flex-start;
-        }
-
-        .scheme-icon {
-            width: 40px;
-            height: 40px;
-            background: var(--primary);
-            border-radius: 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            flex-shrink: 0;
-        }
-
-        .scheme-icon.secondary {
-            background: #f3f4f6;
-            color: #4b5563;
-        }
-
-        .scheme-title h3 {
-            font-size: 14px;
-            font-weight: 700;
-            color: var(--text-dark);
-            margin-bottom: 4px;
-        }
-
-        .scheme-title p {
-            font-size: 12px;
-            color: var(--text-gray);
-        }
-
-        .scheme-meta {
-            margin-bottom: 20px;
-        }
-
-        .meta-label {
-            font-size: 10px;
-            font-weight: 700;
-            color: #9ca3af;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            margin-bottom: 6px;
-        }
-
-        .meta-value {
-            font-size: 20px;
-            font-weight: 700;
-            color: var(--primary);
-            display: flex;
-            align-items: baseline;
-            gap: 6px;
-        }
-
-        .meta-value span {
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--text-gray);
-        }
-
-        .meta-value.text {
-            font-size: 13px;
-            color: var(--text-dark);
-            font-weight: 500;
-            line-height: 1.5;
-        }
-
-        .badge-success {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: var(--success-green);
-            color: var(--success-text);
-            padding: 4px 10px;
-            border-radius: 100px;
-            font-size: 11px;
-            font-weight: 700;
-        }
-
-        .checklist {
-            list-style: none;
-            margin-bottom: 20px;
-        }
-
-        .checklist li {
+        .composer {
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 12px;
-            color: var(--text-dark);
-            margin-bottom: 8px;
+            padding: 6px 6px 6px 18px;
+            background: var(--surface);
+            border: 1px solid var(--control-line);
+            border-radius: 12px;
         }
 
-        .checklist li::before {
-            content: '✓';
-            color: var(--primary);
-            font-weight: bold;
+        .composer:focus-within {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 1px var(--accent);
         }
 
-        .btn-full {
-            width: 100%;
-            background: var(--primary);
-            color: white;
-            border: none;
-            padding: 10px;
+        .composer input {
+            flex: 1;
+            min-width: 0;
+            min-height: 44px;
+            background: none;
+            border: 0;
+            outline: 0;
+            font-size: 17px;
+        }
+
+        .send-btn {
+            width: 44px;
+            height: 44px;
+            display: grid;
+            place-items: center;
             border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
-            display: block;
+            background: var(--accent);
+            color: var(--on-accent);
+        }
+
+        .send-btn:hover {
+            background: var(--accent-hover);
+        }
+
+        .send-btn:disabled {
+            background: var(--tint);
+            color: var(--muted);
+            cursor: default;
+        }
+
+        .composer-note {
+            margin-top: 8px;
+            font-size: 14px;
+            color: var(--muted);
             text-align: center;
         }
 
-        .btn-outline {
-            width: 100%;
-            background: white;
-            color: var(--primary);
-            border: 1px solid var(--primary);
-            padding: 10px;
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 600;
-            cursor: pointer;
+        /* --- Schemes and Support --- */
+        .page {
+            max-width: 960px;
+            margin: 0 auto;
+            padding: 40px 24px 64px;
         }
 
-        .deadline-card {
-            background: var(--warning-bg);
-            border-radius: 12px;
-            padding: 16px;
-            color: white;
-            margin-top: 30px;
+        .page h1 {
+            font-size: 32px;
         }
 
-        .deadline-header {
-            display: flex;
+        .page-intro {
+            margin-top: 4px;
+            color: var(--muted);
+        }
+
+        .kb-search {
+            margin: 24px 0 16px;
+            max-width: 420px;
+        }
+
+        .scheme {
+            display: grid;
+            grid-template-columns: 5fr 8fr auto;
+            gap: 4px 32px;
             align-items: center;
-            gap: 8px;
-            font-weight: 700;
-            font-size: 14px;
-            margin-bottom: 16px;
-            color: white;
+            padding: 18px 0;
+            border-top: 1px solid var(--line);
+            color: var(--text);
+            text-decoration: none;
         }
 
-        .deadline-item {
-            display: flex;
-            justify-content: space-between;
-            font-size: 12px;
+        .scheme h2 {
+            font-size: 18px;
+        }
+
+        .scheme p {
+            color: var(--muted);
+        }
+
+        .scheme .icon {
+            color: var(--muted);
+        }
+
+        .scheme:hover h2,
+        .scheme:hover .icon {
+            color: var(--accent);
+        }
+
+        .support {
+            display: grid;
+            grid-template-columns: 3fr 2fr;
+            gap: 56px;
+            margin-top: 28px;
+        }
+
+        .support h2 {
+            font-size: 20px;
             margin-bottom: 12px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-            padding-bottom: 12px;
         }
 
-        .deadline-item:last-child {
-            border: none;
-            margin-bottom: 0;
-            padding-bottom: 0;
+        details {
+            border-top: 1px solid var(--line);
         }
 
-        .deadline-label {
-            color: #d1d5db;
+        details:last-of-type {
+            border-bottom: 1px solid var(--line);
         }
 
-        .deadline-date {
-            color: var(--warning-text);
-            font-weight: 600;
-        }
-
-        .deadline-date.success {
-            color: #4ade80;
-        }
-
-        .typing-dot {
-            display: inline-block;
-            width: 6px;
-            height: 6px;
-            background: #9ca3af;
-            border-radius: 50%;
-            margin: 0 2px;
-            animation: bounce 1.4s infinite ease-in-out;
-        }
-
-        .typing-dot:nth-child(1) {
-            animation-delay: -0.32s;
-        }
-
-        .typing-dot:nth-child(2) {
-            animation-delay: -0.16s;
-        }
-
-        @keyframes bounce {
-
-            0%,
-            80%,
-            100% {
-                transform: scale(0);
-            }
-
-            40% {
-                transform: scale(1);
-            }
-        }
-
-        .password-wrapper {
-            position: relative;
-            width: 100%;
-        }
-
-        .password-toggle {
-            position: absolute;
-            right: 12px;
-            top: 12px;
+        summary {
+            padding: 14px 0;
+            font-weight: 500;
             cursor: pointer;
-            font-size: 16px;
-            user-select: none;
+        }
+
+        details p {
+            padding: 0 0 18px;
+            color: var(--muted);
+        }
+
+        .contact + .contact {
+            margin-top: 36px;
+        }
+
+        .contact p {
+            margin-bottom: 14px;
+            color: var(--muted);
+        }
+
+        .contact .phone {
+            margin-bottom: 4px;
+            font-size: 28px;
+            font-weight: 700;
+            line-height: 1.2;
+            color: var(--text);
+        }
+
+        /* --- Small screens --- */
+        @media (max-width: 860px) {
+            #loginOverlay {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+
+            .login-art {
+                padding: 20px 24px 112px;
+            }
+
+            /* Flatten the fields into a strip below the headline */
+            .login-art svg.fields {
+                top: auto;
+                height: 240px;
+                transform: scaleY(0.38);
+                transform-origin: bottom;
+            }
+
+            .login-art h1 {
+                margin-top: 24px;
+                font-size: 28px;
+            }
+
+            .login-panel {
+                place-items: start center;
+                padding: 32px 24px;
+            }
+
+            .login-panel .icon-btn {
+                position: fixed;
+                top: 10px;
+                right: 12px;
+                color: inherit;
+            }
+
+            .navbar {
+                flex-wrap: wrap;
+                gap: 0 12px;
+                padding: 8px 16px 0;
+            }
+
+            .nav-links {
+                order: 3;
+                width: 100%;
+                gap: 24px;
+            }
+
+            .nav-link {
+                height: 46px;
+            }
+
+            .navbar .brand {
+                gap: 8px;
+                font-size: 17px;
+            }
+
+            .navbar .brand svg {
+                width: 24px;
+                height: 24px;
+            }
+
+            .nav-user {
+                gap: 0;
+            }
+
+            .nav-user .btn {
+                margin-left: 4px;
+                padding: 4px 10px;
+                font-size: 15px;
+            }
+
+            .user-name,
+            .sidebar {
+                display: none;
+            }
+
+            .mobile-only {
+                display: grid;
+            }
+
+            .chat-messages {
+                padding: 24px 16px 8px;
+            }
+
+            .composer-wrap {
+                padding: 8px 16px 12px;
+            }
+
+            .empty-state {
+                padding-top: 0;
+            }
+
+            .empty-state h2,
+            .page h1 {
+                font-size: 26px;
+            }
+
+            .page {
+                padding: 28px 16px 48px;
+            }
+
+            .scheme {
+                grid-template-columns: 1fr auto;
+            }
+
+            .scheme p {
+                grid-row: 2;
+            }
+
+            .support {
+                grid-template-columns: 1fr;
+                gap: 40px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .typing::after {
+                animation: none;
+                content: '...';
+            }
         }
     </style>
 </head>
 
 <body>
 
-    <!-- Auth Overlay -->
+    <!-- Shared icons -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+        <symbol id="i-mark" viewBox="0 0 28 28">
+            <path d="M14 26V11" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none" />
+            <path d="M14 10c-2.6-2.4-2.6-5.600 0-8.500 2.600 2.900 2.600 6.100 0 8.500z" fill="#e0a526" />
+            <path d="M12.800 17.500c-3.600.100-5.900-1.900-6.400-5.600 3.700.200 6 2.200 6.400 5.600zM15.200 17.500c3.600.100 5.900-1.900 6.400-5.600-3.700.200-6 2.200-6.400 5.600z" fill="#e0a526" />
+            <path d="M12.800 24.500c-3.600.100-5.900-1.900-6.400-5.600 3.700.200 6 2.200 6.400 5.600zM15.200 24.500c3.600.100 5.900-1.900 6.400-5.600-3.700.200-6 2.200-6.400 5.600z" fill="currentColor" />
+        </symbol>
+        <symbol id="i-sun" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.600 5.600 7 7M17 17l1.400 1.400M18.400 5.600 17 7M7 17l-1.400 1.400" />
+        </symbol>
+        <symbol id="i-moon" viewBox="0 0 24 24">
+            <path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z" />
+        </symbol>
+        <symbol id="i-plus" viewBox="0 0 24 24">
+            <path d="M12 5v14M5 12h14" />
+        </symbol>
+        <symbol id="i-send" viewBox="0 0 24 24">
+            <path d="M12 19V5M6 11l6-6 6 6" />
+        </symbol>
+        <symbol id="i-chevron" viewBox="0 0 24 24">
+            <path d="m9 6 6 6-6 6" />
+        </symbol>
+        <symbol id="i-external" viewBox="0 0 24 24">
+            <path d="M9 6H6a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-3M13 5h6v6M19 5l-8 8" />
+        </symbol>
+    </svg>
+
+    <!-- Login -->
     <div id="loginOverlay">
-        <div class="login-box">
-            <h2 id="authTitle" style="margin-bottom: 10px;">Welcome Back</h2>
-            <p id="authSubtitle" style="font-size: 14px; color: #6b7280; margin-bottom: 24px;">Access your personalized
-                agriculture advisor</p>
-            <div class="auth-error" id="authError"></div>
+        <div class="login-art">
+            <!-- Terraced paddy fields -->
+            <svg class="fields" viewBox="0 0 600 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+                <path fill="#b9cf9f" d="M0 470c90-50 190-46 300-14s210 20 300-36v380H0z" />
+                <path fill="#e0a526" d="M0 520c110-34 200-22 310 2s200 14 290-28v306H0z" />
+                <path fill="#8fb573" d="M0 548c110-34 210-20 320 4s190 12 280-26v274H0z" />
+                <path fill="#5f9657" d="M0 606c120-24 200-30 330 0s180 14 270-14v208H0z" />
+                <path fill="#3b7d4c" d="M0 664c130-10 220-34 340-6s170 18 260-4v146H0z" />
+                <path fill="#1f6b45" d="M0 726c140 6 230-30 350-10s160 14 250 4v80H0z" />
+            </svg>
+            <div class="brand"><svg aria-hidden="true"><use href="#i-mark" /></svg>AgroMitra</div>
+            <h1>Find out which farming schemes you can apply for</h1>
+        </div>
 
-            <input type="text" id="usernameInput" class="login-input" placeholder="Username"
-                onkeypress="handleLoginKeyPress(event)" autocomplete="off">
-            <div class="password-wrapper">
-                <input type="password" id="passwordInput" class="login-input" placeholder="Password"
-                    onkeypress="handleLoginKeyPress(event)" style="padding-right: 40px; margin-bottom: 15px;">
-                <span class="password-toggle" id="togglePasswordBtn" onclick="togglePasswordVisibility()"
-                    title="Toggle Password">👁️</span>
-            </div>
+        <div class="login-panel">
+            <button type="button" class="icon-btn" onclick="toggleTheme()" data-theme-switch>
+                <svg class="icon sun" aria-hidden="true"><use href="#i-sun" /></svg>
+                <svg class="icon moon" aria-hidden="true"><use href="#i-moon" /></svg>
+            </button>
 
-            <button class="login-btn" id="authSubmitBtn" onclick="submitAuth()">Login</button>
-            <div class="auth-toggle" onclick="toggleAuthMode()" id="authToggleText">Don't have an account? Register here
-            </div>
+            <form class="login-box" onsubmit="event.preventDefault(); submitAuth()">
+                <h2 id="authTitle">Log in</h2>
+                <p id="authSubtitle">Use your AgroMitra account.</p>
+                <div class="auth-error" id="authError" role="alert"></div>
+
+                <div class="field">
+                    <label for="usernameInput">Username</label>
+                    <input type="text" id="usernameInput" class="text-field" autocomplete="username">
+                </div>
+                <div class="field">
+                    <label for="passwordInput">Password</label>
+                    <input type="password" id="passwordInput" class="text-field" autocomplete="current-password">
+                    <button type="button" class="password-toggle" id="togglePasswordBtn"
+                        onclick="togglePasswordVisibility()" aria-label="Show password">Show</button>
+                </div>
+
+                <button type="submit" class="btn primary" id="authSubmitBtn">Log in</button>
+                <button type="button" class="auth-toggle" id="authToggleText" onclick="toggleAuthMode()">Create an
+                    account</button>
+            </form>
         </div>
     </div>
 
-    <!-- Top Navbar -->
-    <nav class="navbar">
-        <div class="nav-logo">
-            <div class="logo-icon">🤖</div>
-            <div class="nav-logo-text">
-                <h1>Scheme Advisor AI</h1>
-                <p>Agricultural Intelligence Hub</p>
-            </div>
-        </div>
+    <!-- App -->
+    <div id="appContainer" hidden>
+        <header class="navbar">
+            <div class="brand"><svg aria-hidden="true"><use href="#i-mark" /></svg>AgroMitra</div>
 
-        <div class="nav-links">
-            <div class="nav-link" id="nav-dashboard" onclick="switchTab('dashboard')">Dashboard</div>
-            <div class="nav-link active" id="nav-advisor" onclick="switchTab('advisor')">Advisor</div>
-            <div class="nav-link" id="nav-knowledge" onclick="switchTab('knowledge')">Knowledge Base</div>
-            <div class="nav-link" id="nav-support" onclick="switchTab('support')">Support</div>
-        </div>
+            <nav class="nav-links">
+                <button class="nav-link active" id="nav-advisor" onclick="switchTab('advisor')">Advisor</button>
+                <button class="nav-link" id="nav-knowledge" onclick="switchTab('knowledge')">Schemes</button>
+                <button class="nav-link" id="nav-support" onclick="switchTab('support')">Support</button>
+            </nav>
 
-        <div class="nav-user">
-            <div class="bell-icon">🔔</div>
-            <div class="user-text">
-                <div class="user-name" id="displayUsername">Loading...</div>
-                <div class="user-id">Farmer ID: <span id="displayUserId">---</span></div>
-            </div>
-            <div class="user-avatar" id="userInitials" onclick="logout()" title="Click to logout">U</div>
-        </div>
-    </nav>
-
-    <!-- App Container -->
-    <div class="app-container" id="appContainer">
-
-        <!-- 1. DASHBOARD TAB -->
-        <div id="dashboardView" class="view-panel">
-            <div class="dash-header">
-                <h2>Welcome Back, <span id="dashWelcomeName">Farmer</span>! 🌾</h2>
-                <p>Here is your daily agricultural overview.</p>
-            </div>
-
-            <div class="dash-grid">
-                <!-- Weather / Advisory Card -->
-                <div class="dash-card dash-weather">
-                    <div class="card-title"><span>🌤️</span> Local Weather Advisory</div>
-                    <div class="stat-huge">28°C</div>
-                    <div class="stat-sub">Partly cloudy. Gentle breeze (12 km/h).</div>
-                    <br>
-                    <div style="background: rgba(255,255,255,0.1); padding: 12px; border-radius: 8px; font-size: 13px;">
-                        <strong>AI Note:</strong> Ideal weather for applying top-dressing fertilizer to your wheat crop
-                        today.
-                    </div>
-                </div>
-
-                <!-- Scheme Status Card -->
-                <div class="dash-card">
-                    <div class="card-title"><span>📋</span> Active Applications</div>
-
-                    <div class="timeline-item">
-                        <div class="timeline-icon">✓</div>
-                        <div class="timeline-content">
-                            <h4>PM-Kisan Samman Nidhi</h4>
-                            <p>KYC Verified. Next installment processing.</p>
-                        </div>
-                    </div>
-
-                    <div class="timeline-item">
-                        <div class="timeline-icon" style="background:#fefce8; color:#eab308;">⏳</div>
-                        <div class="timeline-content">
-                            <h4>Fasal Bima Yojana</h4>
-                            <p>Application under review by local authority.</p>
-                        </div>
-                    </div>
-
-                    <button class="btn-outline" style="margin-top: 10px;" onclick="switchTab('knowledge')">Browse More
-                        Schemes</button>
-                </div>
-
-                <!-- Market Rates Card -->
-                <div class="dash-card">
-                    <div class="card-title"><span>📈</span> Mandi Rates (Wheat)</div>
-                    <div class="stat-huge">₹2,275 <span style="font-size: 14px; color: #166534;">+₹25</span></div>
-                    <div class="stat-sub">Minimum Support Price achieved at nearest Mandi.</div>
-                    <ul class="checklist" style="margin-top: 20px;">
-                        <li style="justify-content: space-between;"><span>Delhi Azadpur</span> <span>₹2,300</span></li>
-                        <li style="justify-content: space-between;"><span>Karnal Mandi</span> <span>₹2,275</span></li>
-                        <li style="justify-content: space-between;"><span>Amritsar</span> <span>₹2,260</span></li>
-                    </ul>
-                </div>
-            </div>
-        </div>
-
-        <!-- 2. KNOWLEDGE BASE TAB -->
-        <div id="knowledgeView" class="view-panel">
-            <div class="kb-header">
-                <div>
-                    <h2 style="font-size: 24px; margin-bottom: 5px;">Scheme Directory</h2>
-                    <p style="color: var(--text-gray); font-size: 14px;">Browse all available central and state
-                        government subsidies.</p>
-                </div>
-                <input type="text" class="kb-search" placeholder="Search schemes, e.g. 'Tractor loan'...">
-            </div>
-
-            <div class="kb-grid">
-                <a href="https://pmkisan.gov.in/" target="_blank" class="kb-card">
-                    <div class="icon">🌾</div>
-                    <h3>PM-Kisan Samman Nidhi</h3>
-                    <p>Financial assistance of ₹6000 per year to small and marginal farmer families.</p>
-                </a>
-                <a href="https://pmfby.gov.in/" target="_blank" class="kb-card">
-                    <div class="icon">🛡️</div>
-                    <h3>Pradhan Mantri Fasal Bima</h3>
-                    <p>Comprehensive crop insurance scheme from pre-sowing to post-harvest losses.</p>
-                </a>
-                <a href="https://www.myscheme.gov.in/schemes/kcc" target="_blank" class="kb-card">
-                    <div class="icon">💳</div>
-                    <h3>Kisan Credit Card (KCC)</h3>
-                    <p>Adequate and timely credit support from banking system under a single window.</p>
-                </a>
-                <a href="http://pmksy.gov.in/" target="_blank" class="kb-card">
-                    <div class="icon">💧</div>
-                    <h3>PM Krishi Sinchayee Yojana</h3>
-                    <p>Focuses on improving water use efficiency at farm level (Per Drop More Crop).</p>
-                </a>
-                <a href="https://agrimachinery.nic.in/index/index" target="_blank" class="kb-card">
-                    <div class="icon">🚜</div>
-                    <h3>SMAM Subsidy</h3>
-                    <p>Sub-Mission on Agricultural Mechanization. Get subsidies for buying tractors and equipment.</p>
-                </a>
-                <a href="https://www.soilhealth.dac.gov.in/home" target="_blank" class="kb-card">
-                    <div class="icon">🧪</div>
-                    <h3>Soil Health Card</h3>
-                    <p>Get information on the nutrient status of your soil along with recommendation on dosage.</p>
-                </a>
-            </div>
-        </div>
-
-        <!-- 3. SUPPORT TAB -->
-        <div id="supportView" class="view-panel">
-            <div class="faq-section">
-                <h2 style="font-size: 24px; margin-bottom: 24px;">Frequently Asked Questions</h2>
-
-                <div class="accordion">
-                    <div class="acc-header">How do I access my PM-Kisan installments?</div>
-                    <div class="acc-body">Your Aadhaar card must be linked to an active bank account. The funds are
-                        directly transferred via DBT (Direct Benefit Transfer). You can check your status on the
-                        official portal.</div>
-                </div>
-                <div class="accordion">
-                    <div class="acc-header">Is this AI Advisor affiliated with the Government?</div>
-                    <div class="acc-body">This tool uses official government data to assist you, but it is an
-                        independent AI technology platform built to make information more accessible.</div>
-                </div>
-                <div class="accordion">
-                    <div class="acc-header">How do I update my registered mobile number?</div>
-                    <div class="acc-body">You can update your PM-Kisan mobile number through the CSC (Common Service
-                        Centres) or by logging into the official portal with your Aadhaar OTP.</div>
-                </div>
-            </div>
-
-            <div class="contact-section">
-                <div class="contact-card">
-                    <div style="font-size: 40px; margin-bottom: 10px;">📞</div>
-                    <h2>Kisan Call Center</h2>
-                    <h3>1800-180-1551</h3>
-                    <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 20px;">Toll free number available
-                        from 6:00 AM to 10:00 PM on all 365 days.</p>
-                    <button class="btn-full">Call Now</button>
-                </div>
-
-                <div class="contact-card">
-                    <div style="font-size: 40px; margin-bottom: 10px;">🏛️</div>
-                    <h2>File a Grievance</h2>
-                    <p style="font-size: 13px; color: var(--text-gray); margin-bottom: 20px;">Not receiving your
-                        approved funds? Register a complaint with the ministry.</p>
-                    <a href="https://pgportal.gov.in/" target="_blank" style="text-decoration:none;">
-                        <button class="btn-outline">Open PGPortaL</button>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- 4. ADVISOR TAB (The existing chat interface and history sidebar) -->
-        <div id="advisorView" class="view-panel active-view">
-            <!-- Left Sidebar (Chat History) -->
-            <aside class="sidebar">
-                <button class="new-chat-btn" onclick="startNewChat()">
-                    <span>+</span> New Consultation
+            <div class="nav-user">
+                <button class="icon-btn mobile-only" onclick="startNewChat()" aria-label="New chat" title="New chat">
+                    <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>
                 </button>
+                <button class="icon-btn" onclick="toggleTheme()" data-theme-switch>
+                    <svg class="icon sun" aria-hidden="true"><use href="#i-sun" /></svg>
+                    <svg class="icon moon" aria-hidden="true"><use href="#i-moon" /></svg>
+                </button>
+                <span class="user-name" id="displayUsername"></span>
+                <button class="btn" onclick="logout()">Log out</button>
+            </div>
+        </header>
 
-                <div class="sidebar-section">
-                    <div class="sidebar-title">Recent Chats</div>
-                    <div id="sidebarHistoryList">
-                        <!-- History injected here by JS -->
-                    </div>
-                </div>
-            </aside>
+        <div class="views">
+            <!-- Advisor -->
+            <div id="advisorView" class="view-panel active-view">
+                <aside class="sidebar">
+                    <button class="btn" onclick="startNewChat()">
+                        <svg class="icon" aria-hidden="true"><use href="#i-plus" /></svg>New chat
+                    </button>
+                    <h2>Questions in this chat</h2>
+                    <div id="sidebarHistoryList"></div>
+                </aside>
 
-            <!-- Center Chat Area -->
-            <main class="chat-area">
-                <div class="chat-messages" id="chatContainer">
-                    <!-- Initial Bot Message -->
-                    <div class="message bot">
-                        <div class="avatar">🤖</div>
-                        <div class="bubble-wrapper">
-                            <div class="bubble" id="welcomeMsg">
-                                Hello Rajesh! I can help you find government schemes tailored for your farm.<br><br>To
-                                get started, what is your land
-                                size and primary crop for this season?
+                <main class="chat-area">
+                    <div class="chat-messages" id="chatContainer" role="log" aria-label="Conversation">
+                        <div class="empty-state">
+                            <h2>Hello <span id="welcomeName"></span>, what would you like to know?</h2>
+                            <p>Ask what a scheme offers, who is eligible, or how to apply.</p>
+                            <div id="sampleQuestions">
+                                <button class="starter" onclick="askQuestion(this.textContent.trim())">What is the PM-KISAN scheme?<svg
+                                        class="icon" aria-hidden="true"><use href="#i-chevron" /></svg></button>
+                                <button class="starter" onclick="askQuestion(this.textContent.trim())">How do I apply for crop insurance?<svg
+                                        class="icon" aria-hidden="true"><use href="#i-chevron" /></svg></button>
+                                <button class="starter" onclick="askQuestion(this.textContent.trim())">What is a Soil Health Card?<svg
+                                        class="icon" aria-hidden="true"><use href="#i-chevron" /></svg></button>
+                                <button class="starter" onclick="askQuestion(this.textContent.trim())">Who is eligible for a Kisan Credit Card?<svg
+                                        class="icon" aria-hidden="true"><use href="#i-chevron" /></svg></button>
                             </div>
-                            <div class="message-time">ADVISOR BOT • 10:30 AM</div>
                         </div>
                     </div>
 
-                    <div class="message user">
-                        <div class="avatar">U</div>
-                        <div class="bubble-wrapper">
-                            <div class="bubble">
-                                I have 2.5 hectares of land and I grow Wheat. Am I eligible for PM-Kisan or any crop
-                                insurance?
+                    <div class="composer-wrap">
+                        <form class="composer" onsubmit="event.preventDefault(); if (!sendBtn.disabled) sendQuestion()">
+                            <input type="text" id="questionInput" placeholder="Ask about a scheme"
+                                aria-label="Your question" autocomplete="off">
+                            <button type="submit" class="send-btn" id="sendBtn" aria-label="Send question" disabled>
+                                <svg class="icon" aria-hidden="true"><use href="#i-send" /></svg>
+                            </button>
+                        </form>
+                        <p class="composer-note">Answers are written by AI from scheme documents. Check the official
+                            portal before you apply.</p>
+                    </div>
+                </main>
+            </div>
+
+            <!-- Schemes -->
+            <div id="knowledgeView" class="view-panel">
+                <main class="page">
+                    <h1>Schemes</h1>
+                    <p class="page-intro">Official websites for major central government schemes.</p>
+                    <input type="search" class="text-field kb-search" placeholder="Search, for example tractor"
+                        aria-label="Search schemes" oninput="filterSchemes(this.value)">
+
+                    <div id="schemeList">
+                        <a href="https://pmkisan.gov.in/" target="_blank" rel="noopener" class="scheme">
+                            <h2>PM-Kisan Samman Nidhi</h2>
+                            <p>Financial assistance of ₹6,000 per year to small and marginal farmer families.</p>
+                            <svg class="icon" aria-hidden="true"><use href="#i-external" /></svg>
+                        </a>
+                        <a href="https://pmfby.gov.in/" target="_blank" rel="noopener" class="scheme">
+                            <h2>Pradhan Mantri Fasal Bima</h2>
+                            <p>Crop insurance covering losses from before sowing until after harvest.</p>
+                            <svg class="icon" aria-hidden="true"><use href="#i-external" /></svg>
+                        </a>
+                        <a href="https://www.myscheme.gov.in/schemes/kcc" target="_blank" rel="noopener" class="scheme">
+                            <h2>Kisan Credit Card (KCC)</h2>
+                            <p>Bank credit for farming needs through a single window.</p>
+                            <svg class="icon" aria-hidden="true"><use href="#i-external" /></svg>
+                        </a>
+                        <a href="http://pmksy.gov.in/" target="_blank" rel="noopener" class="scheme">
+                            <h2>PM Krishi Sinchayee Yojana</h2>
+                            <p>Support for using water more efficiently on the farm (Per Drop More Crop).</p>
+                            <svg class="icon" aria-hidden="true"><use href="#i-external" /></svg>
+                        </a>
+                        <a href="https://agrimachinery.nic.in/index/index" target="_blank" rel="noopener" class="scheme">
+                            <h2>SMAM subsidy</h2>
+                            <p>Subsidies for buying tractors and farm equipment (Sub-Mission on Agricultural
+                                Mechanization).</p>
+                            <svg class="icon" aria-hidden="true"><use href="#i-external" /></svg>
+                        </a>
+                        <a href="https://www.soilhealth.dac.gov.in/home" target="_blank" rel="noopener" class="scheme">
+                            <h2>Soil Health Card</h2>
+                            <p>The nutrient status of your soil, with recommended fertilizer doses.</p>
+                            <svg class="icon" aria-hidden="true"><use href="#i-external" /></svg>
+                        </a>
+                    </div>
+                    <p id="noSchemes" class="page-intro" hidden>No scheme matches that search. Try another word, or ask
+                        the Advisor.</p>
+                </main>
+            </div>
+
+            <!-- Support -->
+            <div id="supportView" class="view-panel">
+                <main class="page">
+                    <h1>Support</h1>
+                    <div class="support">
+                        <section>
+                            <h2>Common questions</h2>
+                            <details open>
+                                <summary>How do I access my PM-Kisan installments?</summary>
+                                <p>Your Aadhaar card must be linked to an active bank account. The money is sent
+                                    directly to that account by DBT (Direct Benefit Transfer). You can check your status
+                                    on the <a href="https://pmkisan.gov.in/" target="_blank" rel="noopener">PM-Kisan
+                                        portal</a>.</p>
+                            </details>
+                            <details>
+                                <summary>Is AgroMitra run by the government?</summary>
+                                <p>No. It is an independent tool that uses AI to answer from a set of scheme documents.
+                                    Always confirm amounts and deadlines on the official portal.</p>
+                            </details>
+                            <details>
+                                <summary>How do I update my registered mobile number?</summary>
+                                <p>Update your PM-Kisan mobile number at a CSC (Common Service Centre), or log in to the
+                                    official portal with your Aadhaar OTP.</p>
+                            </details>
+                        </section>
+
+                        <section>
+                            <div class="contact">
+                                <h2>Kisan Call Centre</h2>
+                                <p class="phone">1800-180-1551</p>
+                                <p>Toll free, 6:00 AM to 10:00 PM, every day.</p>
+                                <a class="btn primary" href="tel:18001801551">Call now</a>
                             </div>
-                            <div class="message-time">YOU • 10:31 AM</div>
-                        </div>
-                    </div>
-
-                    <div class="message bot">
-                        <div class="avatar">🤖</div>
-                        <div class="bubble-wrapper">
-                            <div class="bubble">
-                                Great! With 2.5 hectares (approx. 6 acres), you fall into the Small & Marginal Farmer
-                                category.<br><br>Yes, you are <strong>fully eligible</strong> for the <span
-                                    style="color:var(--primary);cursor:pointer;font-weight:600;"
-                                    onclick="switchTab('knowledge')">PM-Kisan Samman Nidhi</span> scheme. You are also
-                                eligible for the <span style="color:var(--primary);cursor:pointer;font-weight:600;"
-                                    onclick="switchTab('knowledge')">Pradhan Mantri Fasal Bima Yojana (PMFBY)</span> for
-                                your wheat crop.<br><br>Would you like to know about the application process?
-                                <div class="suggestion-chips">
-                                    <div class="chip" onclick="askQuestion('How to apply?')">How to apply?</div>
-                                    <div class="chip" onclick="askQuestion('Required documents?')">Required documents?
-                                    </div>
-                                    <div class="chip" onclick="askQuestion('Payment status')">Payment status</div>
-                                </div>
+                            <div class="contact">
+                                <h2>File a grievance</h2>
+                                <p>If approved funds have not reached you, register a complaint with the ministry.</p>
+                                <a class="btn" href="https://pgportal.gov.in/" target="_blank" rel="noopener">Open
+                                    PG Portal</a>
                             </div>
-                            <div class="message-time">ADVISOR BOT • 10:32 AM</div>
-                        </div>
+                        </section>
                     </div>
-                </div>
-
-                <div class="chat-input-container">
-                    <div class="sample-questions-container" id="sampleQuestions">
-                        <div class="sample-chip" onclick="askQuestion('What is PM-KISAN scheme?')">What is PM-KISAN
-                            scheme?</div>
-                        <div class="sample-chip" onclick="askQuestion('How do I apply for crop insurance?')">How do I
-                            apply for crop insurance?</div>
-                        <div class="sample-chip" onclick="askQuestion('What is Soil Health Card?')">What is Soil Health
-                            Card?</div>
-                        <div class="sample-chip" onclick="askQuestion('Kisan Credit Card eligibility')">Kisan Credit
-                            Card eligibility</div>
-                    </div>
-                    <div class="input-bar">
-                        <input type="text" id="questionInput"
-                            placeholder="Ask about schemes, subsidies, or crop advice..."
-                            onkeypress="handleKeyPress(event)" autocomplete="off">
-                        <div class="input-actions">
-                            <span class="action-icon">🎤</span>
-                            <span class="action-icon">📎</span>
-                            <button class="send-pill" id="sendBtn" onclick="sendQuestion()" disabled>➤</button>
-                        </div>
-                    </div>
-                    <div
-                        style="text-align: center; margin-top: 12px; font-size: 11px; color: #9ca3af; display: flex; justify-content: center; gap: 20px;">
-                        <span>A English / Hindi Supported</span>
-                        <span>✓ Official GOI Data</span>
-                    </div>
-                </div>
-            </main>
+                </main>
+            </div>
         </div>
     </div>
 
     <script>
         // --- Setup & DOM ---
+        const API = 'http://127.0.0.1:5000';
+
         const loginOverlay = document.getElementById('loginOverlay');
         const appContainer = document.getElementById('appContainer');
         const usernameInput = document.getElementById('usernameInput');
@@ -1350,10 +1137,7 @@
         const authError = document.getElementById('authError');
 
         const displayUsername = document.getElementById('displayUsername');
-        const dashWelcomeName = document.getElementById('dashWelcomeName');
-        const displayUserId = document.getElementById('displayUserId');
-        const userInitials = document.getElementById('userInitials');
-        const welcomeMsg = document.getElementById('welcomeMsg');
+        const welcomeName = document.getElementById('welcomeName');
 
         const chatContainer = document.getElementById('chatContainer');
         const questionInput = document.getElementById('questionInput');
@@ -1363,235 +1147,305 @@
         let currentUser = null;
         let isLoginMode = true;
 
-        // --- Single Page Application Routing (Tabs) ---
+        // --- Theme ---
+        function labelThemeSwitches() {
+            const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            document.querySelectorAll('[data-theme-switch]').forEach(btn => {
+                btn.title = `Switch to ${next} theme`; btn.setAttribute('aria-label', btn.title);
+            });
+        }
+
+        function toggleTheme() {
+            const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+            document.documentElement.dataset.theme = theme;
+            localStorage.setItem('theme', theme);
+            labelThemeSwitches();
+        }
+
+        // --- Tabs ---
         function switchTab(tabId) {
-            // Remove active classes
-            document.querySelectorAll('.nav-link').forEach(link => link.classList.remove('active'));
+            document.querySelectorAll('.nav-link').forEach(link => {
+                link.classList.remove('active'); link.removeAttribute('aria-current');
+            });
             document.querySelectorAll('.view-panel').forEach(panel => panel.classList.remove('active-view'));
 
-            // Add active classes to targeted elements
-            document.getElementById(`nav-${tabId}`).classList.add('active');
+            const link = document.getElementById(`nav-${tabId}`);
+            link.classList.add('active'); link.setAttribute('aria-current', 'page');
             document.getElementById(`${tabId}View`).classList.add('active-view');
         }
 
+        function filterSchemes(term) {
+            const wanted = term.trim().toLowerCase();
+            let shown = 0;
+            document.querySelectorAll('.scheme').forEach(row => {
+                row.hidden = !row.textContent.toLowerCase().includes(wanted);
+                if (!row.hidden) shown++;
+            });
+            document.getElementById('noSchemes').hidden = shown > 0;
+        }
+
         // --- Auth Logic ---
-        function toggleAuthMode() {
-            isLoginMode = !isLoginMode;
+        function setAuthMode(login) {
+            isLoginMode = login;
             authError.style.display = 'none';
-            if (isLoginMode) {
-                authTitle.textContent = "Welcome Back"; authSubtitle.textContent = "Access your personalized agriculture advisor";
-                authSubmitBtn.textContent = "Login"; authToggleText.textContent = "Don't have an account? Register here";
-            } else {
-                authTitle.textContent = "Create Account"; authSubtitle.textContent = "Join to save your scheme advice history";
-                authSubmitBtn.textContent = "Register"; authToggleText.textContent = "Already have an account? Login here";
-            }
+            authTitle.textContent = login ? 'Log in' : 'Create an account';
+            authSubtitle.textContent = login ? 'Use your AgroMitra account.'
+                : 'Choose a username of at least 3 characters and a password of at least 4.';
+            authSubmitBtn.textContent = login ? 'Log in' : 'Create account';
+            authToggleText.textContent = login ? 'Create an account' : 'Log in to an existing account';
+            passwordInput.autocomplete = login ? 'current-password' : 'new-password';
+        }
+
+        function toggleAuthMode() { setAuthMode(!isLoginMode); }
+
+        function showAuthError(message) {
+            authError.textContent = message; authError.style.display = 'block';
         }
 
         function checkLogin() {
             const storedUser = localStorage.getItem('schemeAdvisorUserObj');
-            if (storedUser) { currentUser = JSON.parse(storedUser); showApp(); }
+            if (!storedUser) return;
+            const user = JSON.parse(storedUser);
+            // Logins saved before tokens existed have to sign in once more
+            if (user.token) { currentUser = user; showApp(); }
         }
-
-        function handleLoginKeyPress(e) { if (e.key === 'Enter') submitAuth(); }
 
         async function submitAuth() {
             const username = usernameInput.value.trim();
             const password = passwordInput.value.trim();
-            if (!username || !password) { authError.textContent = "Please enter both username and password."; authError.style.display = 'block'; return; }
+            if (!username || !password) { showAuthError('Enter both your username and password.'); return; }
 
-            authSubmitBtn.textContent = "Please wait..."; authSubmitBtn.disabled = true;
-            const endpoint = isLoginMode ? '/login' : '/register';
+            authSubmitBtn.disabled = true;
+            authError.style.display = 'none';
 
             try {
-                const response = await fetch(`http://127.0.0.1:5000${endpoint}`, {
+                const response = await fetch(`${API}${isLoginMode ? '/login' : '/register'}`, {
                     method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ username, password })
                 });
                 const data = await response.json();
 
                 if (data.success) {
-                    currentUser = data.user;
+                    currentUser = { ...data.user, token: data.token };
                     localStorage.setItem('schemeAdvisorUserObj', JSON.stringify(currentUser));
                     showApp();
                 } else {
-                    authError.textContent = data.error || "Authentication failed."; authError.style.display = 'block';
+                    showAuthError(data.error || 'Could not log in. Try again.');
                 }
             } catch (err) {
-                authError.textContent = "Server unreachable. Please verify backend is running."; authError.style.display = 'block';
+                showAuthError('Cannot reach the server. Check that it is running, then try again.');
             } finally {
-                authSubmitBtn.textContent = isLoginMode ? "Login" : "Register"; authSubmitBtn.disabled = false;
+                authSubmitBtn.disabled = false;
             }
         }
 
         function logout() {
-            if (!confirm("Are you sure you want to log out?")) return;
+            if (confirm('Log out? This clears the current chat.')) endSession();
+        }
+
+        function showSessionExpired(message) {
+            endSession();
+            showAuthError(message);
+        }
+
+        function endSession() {
             localStorage.removeItem('schemeAdvisorUserObj'); currentUser = null;
-            appContainer.style.opacity = '0';
-            setTimeout(() => {
-                loginOverlay.style.visibility = 'visible'; loginOverlay.style.opacity = '1';
-                passwordInput.value = ''; switchTab('advisor'); // Reset to default view for next user
-                startNewChat();
-            }, 300);
+            startNewChat();
+            switchTab('advisor'); // Reset to default view for next user
+            setAuthMode(true);
+            passwordInput.value = '';
+            appContainer.hidden = true; loginOverlay.hidden = false;
         }
 
         function showApp() {
-            const firstName = currentUser.username.split(' ')[0];
             displayUsername.textContent = currentUser.username;
-            dashWelcomeName.textContent = firstName;
-            displayUserId.textContent = "4829" + currentUser.id;
-            userInitials.textContent = currentUser.username.charAt(0).toUpperCase();
-
-            let htmlText = welcomeMsg.innerHTML;
-            welcomeMsg.innerHTML = htmlText.replace("Hello Rajesh!", `Hello ${firstName}!`);
-
-            loginOverlay.style.opacity = '0';
-            setTimeout(() => {
-                loginOverlay.style.visibility = 'hidden';
-                appContainer.style.opacity = '1';
-                loadChatHistory();
-                updateSidebarHistory();
-                switchTab('dashboard'); // Default root tab upon logging in!
-            }, 400);
+            welcomeName.textContent = currentUser.username.split(' ')[0];
+            loginOverlay.hidden = true; appContainer.hidden = false;
+            switchTab('advisor');
+            loadChatHistory();
+            updateSidebarHistory();
+            questionInput.focus();
         }
 
         // --- Chat Logic ---
         questionInput.addEventListener('input', function () { sendBtn.disabled = this.value.trim() === ''; });
 
-        function handleKeyPress(e) { if (e.key === 'Enter' && !sendBtn.disabled) sendQuestion(); }
+        function askQuestion(q) { questionInput.value = q; sendQuestion(); }
 
-        function askQuestion(q) { questionInput.value = q; sendBtn.disabled = false; sendQuestion(); }
+        function getChatHistory() { return JSON.parse(localStorage.getItem('chatHistory') || '[]'); }
 
         function startNewChat() {
-            const msgs = Array.from(chatContainer.children);
-            msgs.forEach((msg, idx) => { if (idx > 0) msg.remove(); });
+            chatContainer.querySelectorAll('.message').forEach(msg => msg.remove());
             localStorage.removeItem('chatHistory');
             updateSidebarHistory();
+            if (currentUser) { switchTab('advisor'); questionInput.focus(); }
         }
 
         function getFormattedTime() {
-            const now = new Date();
-            let hours = now.getHours(); let ampm = hours >= 12 ? 'PM' : 'AM';
-            hours = hours % 12; hours = hours ? hours : 12;
-            let minutes = now.getMinutes() < 10 ? '0' + now.getMinutes() : now.getMinutes();
-            return `${hours}:${minutes} ${ampm}`;
+            return new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
         }
 
         async function sendQuestion() {
             const question = questionInput.value.trim();
             if (!question) return;
 
-            addMessage('user', question, null, true, question);
+            const questionMsg = addMessage('user', question);
             questionInput.value = ''; sendBtn.disabled = true;
 
             const typingIndicator = showTypingIndicator();
 
             try {
-                const response = await fetch('http://127.0.0.1:5000/ask', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ question, user_id: currentUser ? currentUser.id : null })
+                const response = await fetch(`${API}/ask`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${currentUser.token}` },
+                    body: JSON.stringify({ question })
                 });
                 const data = await response.json();
+
+                if (response.status === 401) {
+                    showSessionExpired(data.error);
+                    return;
+                }
+                // The chat was cleared while waiting, so there is nowhere to put this answer
+                if (!questionMsg.isConnected) return;
                 typingIndicator.remove();
 
                 if (data.success) {
-                    addMessage('bot', data.answer, data.sources, true, question);
-                    if (data.answer.toLowerCase().includes("pm-kisan") || data.answer.toLowerCase().includes("apply")) {
-                        appendChipsToLastBotMessage(['How to apply?', 'Required documents?', 'Payment status']);
+                    // Without an AI answer, the excerpts are the answer, so show them
+                    const answer = data.llm_used ? data.answer : [data.answer, ...data.sources].join('\n\n');
+                    const time = getFormattedTime();
+                    const answerMsg = addMessage('bot', answer, time);
+                    localStorage.setItem('chatHistory',
+                        JSON.stringify([...getChatHistory(), { user: question, bot: answer, time }]));
+                    if (/pm-kisan|apply|scheme/i.test(data.answer)) {
+                        addSuggestions(answerMsg, ['How to apply for schemes?', 'Required documents for schemes?', 'Scheme payment status']);
                     }
-                } else { addMessage('bot', `Error: ${data.error}`); }
+                } else { addMessage('bot', `That question could not be answered: ${data.error}`); }
+                // Start reading at the question, not at the end of a long answer
+                questionMsg.scrollIntoView({ block: 'start' });
             } catch (error) {
                 typingIndicator.remove();
-                addMessage('bot', 'Failed to connect to the server. Please ensure the backend is running.');
-            } finally { questionInput.focus(); updateSidebarHistory(); }
+                if (questionMsg.isConnected) {
+                    addMessage('bot', 'Cannot reach the server. Check that it is running, then ask again.');
+                }
+            } finally {
+                updateSidebarHistory();
+                if (currentUser) questionInput.focus();
+            }
         }
 
-        function addMessage(type, content, sources = null, save = true, originalQuestion = null) {
-            if (save && type === 'bot') {
-                let chatHistory = JSON.parse(localStorage.getItem('chatHistory') || '[]');
-                chatHistory.push({ user: originalQuestion, bot: content });
-                localStorage.setItem('chatHistory', JSON.stringify(chatHistory));
+        // Turns the Markdown the AI writes into headings, lists and paragraphs.
+        // Escapes first: answers are untrusted text, never HTML.
+        function formatMessage(text) {
+            const escaper = document.createElement('div'); escaper.textContent = text;
+            const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[\s(])\*(\S(?:.*?\S)?)\*(?=[\s).,:;]|$)/g, '$1<em>$2</em>');
+            let html = '';
+            let paragraph = [];
+            const lists = []; // open lists, outermost first: { tag, indent }
+
+            const closeParagraph = () => { if (paragraph.length) html += `<p>${paragraph.join('<br>')}</p>`; paragraph = []; };
+            const closeLists = (indent = -1) => {
+                while (lists.length && lists[lists.length - 1].indent > indent) html += `</li></${lists.pop().tag}>`;
+            };
+
+            for (const line of escaper.innerHTML.split('\n')) {
+                const item = line.match(/^(\s*)([-*•]|\d+[.)])\s+(.*)$/);
+                const heading = line.match(/^\s*#{1,6}\s+(.*)$/) || line.match(/^\*\*([^*]+)\*\*:?\s*$/);
+                if (item) {
+                    closeParagraph();
+                    const indent = item[1].length;
+                    const tag = /\d/.test(item[2]) ? 'ol' : 'ul';
+                    closeLists(indent);
+                    let current = lists[lists.length - 1];
+                    if (current && current.indent === indent && current.tag !== tag) {
+                        closeLists(indent - 1); current = null;
+                    }
+                    if (current && current.indent === indent) html += '</li>';
+                    else {
+                        html += tag === 'ol' ? `<ol start="${parseInt(item[2])}">` : '<ul>';
+                        lists.push({ tag, indent });
+                    }
+                    html += `<li>${inline(item[3])}`;
+                } else if (heading) {
+                    closeParagraph(); closeLists();
+                    html += `<h3>${heading[1].replace(/\*\*/g, '')}</h3>`;
+                } else if (/^\s*(-{3,}|\*{3,})?\s*$/.test(line)) {
+                    closeParagraph(); // blank line or divider; a list may continue after it
+                } else if (lists.length && /^\s/.test(line)) {
+                    html += `<br>${inline(line.trim())}`;
+                } else {
+                    closeLists(); paragraph.push(inline(line.trim()));
+                }
+            }
+            closeParagraph(); closeLists();
+            return html;
+        }
+
+        function addMessage(type, content, time = '') {
+            const msgDiv = document.createElement('div'); msgDiv.className = `message ${type}`;
+            const bubbleDiv = document.createElement('div'); bubbleDiv.className = 'bubble';
+
+            if (type === 'user') {
+                bubbleDiv.textContent = content;
+            } else {
+                bubbleDiv.innerHTML = formatMessage(content);
+                const head = document.createElement('div'); head.className = 'message-head'; head.textContent = 'AgroMitra';
+                if (time) { const t = document.createElement('time'); t.textContent = time; head.append(t); }
+                msgDiv.append(head);
             }
 
-            const msgDiv = document.createElement('div'); msgDiv.className = `message ${type}`;
-
-            const avatarDiv = document.createElement('div'); avatarDiv.className = 'avatar';
-            avatarDiv.textContent = type === 'user' ? currentUser.username.charAt(0).toUpperCase() : '🤖';
-
-            const wrapDiv = document.createElement('div'); wrapDiv.className = 'bubble-wrapper';
-
-            const bubbleDiv = document.createElement('div'); bubbleDiv.className = 'bubble';
-            bubbleDiv.innerHTML = content.replace(/\n/g, '<br>');
-
-            const timeDiv = document.createElement('div'); timeDiv.className = 'message-time';
-            timeDiv.textContent = `${type === 'user' ? 'YOU' : 'ADVISOR BOT'} • ${getFormattedTime()}`;
-
-            wrapDiv.appendChild(bubbleDiv); wrapDiv.appendChild(timeDiv);
-            msgDiv.appendChild(avatarDiv); msgDiv.appendChild(wrapDiv);
-
-            chatContainer.appendChild(msgDiv); chatContainer.scrollTop = chatContainer.scrollHeight;
+            msgDiv.append(bubbleDiv);
+            chatContainer.append(msgDiv); chatContainer.scrollTop = chatContainer.scrollHeight;
+            return msgDiv;
         }
 
-        function appendChipsToLastBotMessage(chipTexts) {
-            const allBots = chatContainer.querySelectorAll('.message.bot .bubble');
-            if (allBots.length === 0) return;
-            const lastBotBubble = allBots[allBots.length - 1];
-
+        function addSuggestions(msgDiv, texts) {
+            chatContainer.querySelectorAll('.suggestion-chips').forEach(old => old.remove()); // only under the latest answer
             const chipsDiv = document.createElement('div'); chipsDiv.className = 'suggestion-chips';
-            chipTexts.forEach(txt => {
-                const c = document.createElement('div'); c.className = 'chip'; c.textContent = txt;
+            texts.forEach(txt => {
+                const c = document.createElement('button'); c.className = 'chip'; c.textContent = txt;
                 c.onclick = () => askQuestion(txt);
-                chipsDiv.appendChild(c);
+                chipsDiv.append(c);
             });
-            lastBotBubble.appendChild(chipsDiv); chatContainer.scrollTop = chatContainer.scrollHeight;
+            msgDiv.append(chipsDiv);
         }
 
         function showTypingIndicator() {
-            const msgDiv = document.createElement('div'); msgDiv.className = 'message bot';
-            msgDiv.innerHTML = `<div class="avatar">🤖</div><div class="bubble-wrapper"><div class="bubble"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div></div>`;
-            chatContainer.appendChild(msgDiv); chatContainer.scrollTop = chatContainer.scrollHeight;
+            const msgDiv = addMessage('bot', '');
+            msgDiv.querySelector('.bubble').innerHTML = '<span class="typing">Reading the scheme documents</span>';
+            chatContainer.scrollTop = chatContainer.scrollHeight;
             return msgDiv;
         }
 
         function loadChatHistory() {
-            let chatHistory = JSON.parse(localStorage.getItem('chatHistory') || '[]');
-            if (chatHistory.length > 0) {
-                chatHistory.forEach(turn => {
-                    if (turn.user) addMessage('user', turn.user, null, false);
-                    if (turn.bot) addMessage('bot', turn.bot, null, false);
-                });
-            }
+            getChatHistory().forEach(turn => {
+                if (turn.user) addMessage('user', turn.user);
+                if (turn.bot) addMessage('bot', turn.bot, turn.time);
+            });
         }
 
         function updateSidebarHistory() {
-            sidebarHistoryList.innerHTML = '';
-            let chatHistory = JSON.parse(localStorage.getItem('chatHistory') || '[]');
-            const recentQs = chatHistory.map(h => h.user).filter(Boolean).reverse().slice(0, 5);
+            const asked = [...chatContainer.querySelectorAll('.message.user')].reverse();
+            sidebarHistoryList.innerHTML = asked.length ? '' : '<p class="sidebar-empty">Your questions will be listed here.</p>';
 
-            if (recentQs.length === 0) {
-                sidebarHistoryList.innerHTML = '<div style="color:#9ca3af; font-size: 13px; font-style:italic;">No recent consultations</div>';
-                return;
-            }
-
-            recentQs.forEach((q, i) => {
-                const div = document.createElement('div'); div.className = `sidebar-item ${i === 0 ? 'active' : ''}`;
-                div.innerHTML = `<span class="item-icon">💬</span> ${q.substring(0, 25)}${q.length > 25 ? '...' : ''}`;
-                sidebarHistoryList.appendChild(div);
+            asked.forEach(msg => {
+                const btn = document.createElement('button'); btn.className = 'sidebar-item';
+                btn.textContent = msg.textContent; btn.title = msg.textContent;
+                btn.onclick = () => msg.scrollIntoView({ block: 'start' });
+                sidebarHistoryList.append(btn);
             });
         }
 
         function togglePasswordVisibility() {
-            const pwdInput = document.getElementById('passwordInput');
+            const show = passwordInput.type === 'password';
             const toggleBtn = document.getElementById('togglePasswordBtn');
-            if (pwdInput.type === 'password') {
-                pwdInput.type = 'text';
-                toggleBtn.textContent = '🙈';
-            } else {
-                pwdInput.type = 'password';
-                toggleBtn.textContent = '👁️';
-            }
+            passwordInput.type = show ? 'text' : 'password';
+            toggleBtn.textContent = show ? 'Hide' : 'Show';
+            toggleBtn.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
         }
 
         // --- Init ---
+        labelThemeSwitches();
         checkLogin();
     </script>
 </body>

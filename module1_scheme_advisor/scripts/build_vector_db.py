@@ -14,8 +14,9 @@ import numpy as np
 # =============================================
 # CONFIGURATION
 # =============================================
-TEXT_FILE = "../data/processed/schemes_text.txt"
-VECTOR_DB_PATH = "../data/vector_db/"
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+TEXT_FILE = os.path.join(BASE_DIR, "../data/processed/schemes_text.txt")
+VECTOR_DB_PATH = os.path.join(BASE_DIR, "../data/vector_db/")
 EMBEDDINGS_MODEL = "all-MiniLM-L6-v2"  # Fast and efficient
 CHUNK_SIZE = 500  # Characters per chunk
 CHUNK_OVERLAP = 50  # Overlap between chunks
