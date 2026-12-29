@@ -141,7 +141,7 @@ def generate_answer_with_groq(query, context_chunks):
         print("\n⚠️  GROQ_API_KEY not found in environment!")
         print("💡 To use Groq LLM:")
         print("   1. Get free API key from: https://console.groq.com")
-        print("   2. Create .env file in module1_scheme_advisor/ folder")
+        print("   2. Create .env file in the project folder")
         print("   3. Add: GROQ_API_KEY=your_key_here")
         print("\n   Showing context without LLM generation...\n")
         return None

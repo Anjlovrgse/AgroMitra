@@ -27,7 +27,7 @@ flask-cors==4.0.0
 
 # Utilities
 python-dotenv==1.0.0
-requests==2.31.0  # used by api/api_test_script
+requests==2.31.0  # used by scripts/test_api.py
 numpy==1.24.3
 tiktoken==0.5.2
 

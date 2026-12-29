@@ -67,7 +67,7 @@ def test_api_availability():
             
     except requests.exceptions.ConnectionError:
         print_error("Cannot connect to API")
-        print_info("Make sure API is running: python app.py")
+        print_info("Make sure API is running: python api/app.py")
         results["failed"] += 1
         return False
     except Exception as e:

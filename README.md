@@ -36,16 +36,16 @@ Without a Groq key the app still runs, and returns the matching passages instead
 You need **Python 3.10 or 3.11**. The pinned NumPy version doesn't support 3.12 or later.
 
 ```bash
-git clone https://github.com/Anjlovrgse/farmer-assistant-system.git
-cd farmer-assistant-system/module1_scheme_advisor
+git clone https://github.com/Anjlovrgse/AgroMitra.git
+cd AgroMitra
 
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 
-pip install -r requirement.txt
+pip install -r requirements.txt
 ```
 
-To get written answers, create a file named `.env` in `module1_scheme_advisor` with a [Groq API key](https://console.groq.com/keys):
+To get written answers, create a file named `.env` in the project folder with a [Groq API key](https://console.groq.com/keys):
 
 ```
 GROQ_API_KEY=your_key_here
@@ -83,6 +83,24 @@ curl -X POST http://127.0.0.1:5000/ask \
 | GET | `/history` | List your own recent questions (needs a login token) |
 | GET | `/stats` | Show index details |
 | GET | `/health` | Check that each component loaded |
+
+## Project structure
+
+```
+AgroMitra/
+├── api/app.py             Flask server: questions, search, accounts
+├── frontend/              Web page and its images
+├── data/
+│   ├── schemes/           Source PDFs
+│   ├── processed/         Text extracted from the PDFs
+│   └── vector_db/         Search index
+├── scripts/
+│   ├── extract_text.py    PDFs to text
+│   ├── build_vector_db.py Text to search index
+│   ├── test_rag.py        Try search and answers in the terminal
+│   └── test_api.py        Check a running server
+└── requirements.txt
+```
 
 ## Use your own documents
 

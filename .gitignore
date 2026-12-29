@@ -1,6 +1,5 @@
 # Environment variables
 .env
-module1_scheme_advisor/.env
 
 # Python cache
 __pycache__/
@@ -14,8 +13,6 @@ venv/
 
 # Jupyter
 .ipynb_checkpoints/
-
-.env
 
 # User accounts and search history (private)
 data/vector_db/search_history.db
