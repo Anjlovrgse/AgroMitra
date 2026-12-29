@@ -2,6 +2,8 @@
 
 Farmer assistant for Indian government farming schemes.
 
+**Try it: [agromitra-coral.vercel.app](https://agromitra-coral.vercel.app)** (create a free account to ask questions)
+
 Ask a question about Indian farming schemes or crop practices in plain language, and get an answer drawn from the source documents.
 
 The assistant searches a set of agriculture PDFs for the passages closest to your question, then passes them to an LLM with instructions to answer only from that text. The API returns the passages with each answer, so you can check it.
