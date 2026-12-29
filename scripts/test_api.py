@@ -51,7 +51,7 @@ def test_api_availability():
     print_test("API Availability")
     
     try:
-        response = requests.get(f"{BASE_URL}/", timeout=TIMEOUT)
+        response = requests.get(f"{BASE_URL}/api", timeout=TIMEOUT)
         
         if response.status_code == 200:
             print_success("API is accessible")
@@ -67,7 +67,7 @@ def test_api_availability():
             
     except requests.exceptions.ConnectionError:
         print_error("Cannot connect to API")
-        print_info("Make sure API is running: python api/app.py")
+        print_info("Make sure API is running: python app.py")
         results["failed"] += 1
         return False
     except Exception as e:

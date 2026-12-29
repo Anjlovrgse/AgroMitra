@@ -7,9 +7,8 @@ Query the vector database and generate answers using Groq LLM
 import os
 import json
 import pickle
-from sentence_transformers import SentenceTransformer
+import sys
 import faiss
-import numpy as np
 from dotenv import load_dotenv
 
 # Try to import Groq (optional)
@@ -27,8 +26,9 @@ load_dotenv()
 # CONFIGURATION
 # =============================================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(BASE_DIR))  # embedder.py is in the project folder
+from embedder import Embedder, MODEL_NAME
 VECTOR_DB_PATH = os.path.join(BASE_DIR, "../data/vector_db/")
-EMBEDDINGS_MODEL = "all-MiniLM-L6-v2"
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 TOP_K = 5  # Number of relevant chunks to retrieve
 
@@ -80,12 +80,12 @@ def load_vector_db():
 # =============================================
 def load_embedding_model():
     """
-    Load SentenceTransformer model
+    Load the embedding model
     """
-    print(f"🧠 Loading embedding model: {EMBEDDINGS_MODEL}")
+    print(f"🧠 Loading embedding model: {MODEL_NAME}")
     
     try:
-        model = SentenceTransformer(EMBEDDINGS_MODEL)
+        model = Embedder()
         print(f"   ✅ Model loaded successfully")
         return model
     except Exception as e:
@@ -326,7 +326,7 @@ def main():
     print("✅ RAG SYSTEM READY!")
     print("="*60)
     print(f"📊 Database: {len(chunks)} chunks")
-    print(f"🧠 Model: {EMBEDDINGS_MODEL}")
+    print(f"🧠 Model: {MODEL_NAME}")
     
     if metadata:
         print(f"📐 Embedding dimension: {metadata.get('embedding_dimension', 'unknown')}")

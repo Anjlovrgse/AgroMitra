@@ -7,17 +7,17 @@ This script creates embeddings and builds a FAISS vector database
 import os
 import json
 import pickle
-from sentence_transformers import SentenceTransformer
+import sys
 import faiss
-import numpy as np
 
 # =============================================
 # CONFIGURATION
 # =============================================
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(BASE_DIR))  # embedder.py is in the project folder
+from embedder import Embedder, MODEL_NAME
 TEXT_FILE = os.path.join(BASE_DIR, "../data/processed/schemes_text.txt")
 VECTOR_DB_PATH = os.path.join(BASE_DIR, "../data/vector_db/")
-EMBEDDINGS_MODEL = "all-MiniLM-L6-v2"  # Fast and efficient
 CHUNK_SIZE = 500  # Characters per chunk
 CHUNK_OVERLAP = 50  # Overlap between chunks
 
@@ -63,27 +63,18 @@ def split_text_into_chunks(text, chunk_size=500, overlap=50):
 # =============================================
 # FUNCTION: Create Embeddings
 # =============================================
-def create_embeddings(chunks, model_name):
+def create_embeddings(chunks):
     """
-    Create embeddings for text chunks using SentenceTransformer
+    Create embeddings for text chunks
     """
-    print(f"\n🧠 Loading embedding model: {model_name}")
+    print(f"\n🧠 Loading embedding model: {MODEL_NAME}")
     print("   (First run will download ~90MB model - this is normal!)")
     
     try:
-        model = SentenceTransformer(model_name)
-        print("   ✅ Model loaded successfully")
-    except Exception as e:
-        print(f"   ❌ Error loading model: {e}")
-        print("\n💡 Try installing sentence-transformers:")
-        print("   pip install sentence-transformers==2.2.2")
-        return None, None
-    
-    print(f"\n📊 Creating embeddings for {len(chunks)} chunks...")
-    print("   This may take 1-3 minutes...")
-    
-    try:
-        embeddings = model.encode(chunks, show_progress_bar=True, convert_to_numpy=True)
+        model = Embedder()
+        print(f"\n📊 Creating embeddings for {len(chunks)} chunks...")
+        print("   This may take 1-3 minutes...")
+        embeddings = model.encode(chunks)
         print(f"   ✅ Embeddings created successfully")
         print(f"   Embedding dimension: {embeddings.shape[1]}")
         return embeddings, model
@@ -116,7 +107,7 @@ def build_faiss_index(embeddings):
     except Exception as e:
         print(f"   ❌ Error building FAISS index: {e}")
         print("\n💡 Try installing faiss-cpu:")
-        print("   pip install faiss-cpu==1.7.4")
+        print("   pip install -r requirements.txt")
         return None
 
 # =============================================
@@ -131,8 +122,7 @@ def main():
     if not os.path.exists(TEXT_FILE):
         print(f"❌ Text file not found: {TEXT_FILE}")
         print(f"\n💡 Please run extract_text.py first:")
-        print(f"   cd scripts")
-        print(f"   python extract_text.py")
+        print(f"   python scripts/extract_text.py")
         print(f"\n   This will create the required text file.")
         return
     
@@ -169,7 +159,7 @@ def main():
     print(f"   {chunks[0][:150]}...")
     
     # Create embeddings
-    embeddings, model = create_embeddings(chunks, EMBEDDINGS_MODEL)
+    embeddings, model = create_embeddings(chunks)
     
     if embeddings is None:
         print("\n❌ Failed to create embeddings. Setup incomplete.")
@@ -200,7 +190,7 @@ def main():
         # Save metadata
         metadata = {
             "num_chunks": len(chunks),
-            "embedding_model": EMBEDDINGS_MODEL,
+            "embedding_model": MODEL_NAME,
             "embedding_dimension": int(embeddings.shape[1]),
             "chunk_size": CHUNK_SIZE,
             "chunk_overlap": CHUNK_OVERLAP,
@@ -223,7 +213,7 @@ def main():
     print("="*60)
     print(f"\n📊 Summary:")
     print(f"   - Text chunks: {len(chunks)}")
-    print(f"   - Embedding model: {EMBEDDINGS_MODEL}")
+    print(f"   - Embedding model: {MODEL_NAME}")
     print(f"   - Vector dimension: {embeddings.shape[1]}")
     print(f"   - Index size: {index.ntotal} vectors")
     print(f"   - Database type: FAISS IndexFlatL2")
@@ -234,7 +224,7 @@ def main():
     print(f"   - metadata.json ({os.path.getsize(metadata_path):,} bytes)")
     
     print(f"\n🚀 Next step: Test the RAG system")
-    print(f"   python test_rag.py")
+    print(f"   python scripts/test_rag.py")
     print("="*60 + "\n")
 
 # =============================================
@@ -255,7 +245,7 @@ def test_search():
         with open(chunks_path, 'rb') as f:
             chunks = pickle.load(f)
         
-        model = SentenceTransformer(EMBEDDINGS_MODEL)
+        model = Embedder()
         
         # Test query
         test_query = "What is PM-KISAN scheme?"

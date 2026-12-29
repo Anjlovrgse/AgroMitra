@@ -1,0 +1,10 @@
+# Not needed by the running site
+.env
+.vscode
+README.md
+data/schemes
+data/processed
+data/vector_db/search_history.db
+frontend/assets
+models
+scripts

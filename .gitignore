@@ -16,3 +16,9 @@ venv/
 
 # User accounts and search history (private)
 data/vector_db/search_history.db
+
+# Search model, downloaded on first run
+models/
+
+# Vercel link
+.vercel/

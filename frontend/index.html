@@ -1123,7 +1123,8 @@
 
     <script>
         // --- Setup & DOM ---
-        const API = 'http://127.0.0.1:5000';
+        // Opened as a file, the page uses the server on this PC; otherwise the site it came from
+        const API = location.protocol === 'file:' ? 'http://127.0.0.1:5000' : '';
 
         const loginOverlay = document.getElementById('loginOverlay');
         const appContainer = document.getElementById('appContainer');

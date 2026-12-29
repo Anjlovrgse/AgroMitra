@@ -23,17 +23,17 @@ flowchart LR
     G --> H[Answer and sources]
 ```
 
-- **Embeddings:** `all-MiniLM-L6-v2` from Sentence Transformers (384 dimensions)
+- **Embeddings:** `all-MiniLM-L6-v2` (384 dimensions), run with ONNX Runtime
 - **Search:** FAISS over 2,050 chunks of about 500 characters each
 - **Answers:** `openai/gpt-oss-20b` through the Groq API. Groq retires models from time to time; set `GROQ_MODEL` in `.env` to use another one
-- **Backend:** Flask, with SQLite for accounts and question history
+- **Backend:** Flask, with accounts and question history in SQLite on a PC or Postgres online
 - **Frontend:** one HTML page with chat, a scheme directory, FAQs and light and dark themes
 
 Without a Groq key the app still runs, and returns the matching passages instead of a written answer.
 
 ## Setup
 
-You need **Python 3.10 or 3.11**. The pinned NumPy version doesn't support 3.12 or later.
+You need **Python 3.10, 3.11 or 3.12**.
 
 ```bash
 git clone https://github.com/Anjlovrgse/AgroMitra.git
@@ -59,10 +59,10 @@ Never commit this file.
 ## Run
 
 ```bash
-python api/app.py
+python app.py
 ```
 
-The first start downloads the embedding model (about 90 MB). When the server is running on `http://127.0.0.1:5000`, open `frontend/index.html` in your browser and create an account.
+The first start downloads the embedding model (about 90 MB). Then open `http://127.0.0.1:5000` in your browser and create an account.
 
 You can also call the API directly:
 
@@ -82,13 +82,15 @@ curl -X POST http://127.0.0.1:5000/ask \
 | POST | `/login` | Check a username and password |
 | GET | `/history` | List your own recent questions (needs a login token) |
 | GET | `/stats` | Show index details |
+| GET | `/api` | List the endpoints |
 | GET | `/health` | Check that each component loaded |
 
 ## Project structure
 
 ```
 AgroMitra/
-├── api/app.py             Flask server: questions, search, accounts
+├── app.py                 Flask server: page, questions, search, accounts
+├── embedder.py            Turns text into search vectors
 ├── frontend/              Web page and its images
 ├── data/
 │   ├── schemes/           Source PDFs
@@ -99,8 +101,18 @@ AgroMitra/
 │   ├── build_vector_db.py Text to search index
 │   ├── test_rag.py        Try search and answers in the terminal
 │   └── test_api.py        Check a running server
-└── requirements.txt
+├── requirements.txt       Packages the app needs
+└── vercel.json            Settings for putting it online
 ```
+
+## Put it online with Vercel
+
+1. Import this repository in Vercel. Leave **Root Directory** empty.
+2. In the project's **Storage** tab, create a Neon Postgres database and connect it. This adds `DATABASE_URL`. SQLite can't be used, because Vercel doesn't keep files that the app writes.
+3. In **Settings > Environment Variables**, add `GROQ_API_KEY`.
+4. Redeploy.
+
+Each build downloads the search model. Online, asking a question needs a login, so that visitors can't use up your Groq allowance anonymously.
 
 ## Use your own documents
 
@@ -109,6 +121,7 @@ AgroMitra/
 3. Rebuild the index:
 
 ```bash
+pip install -r scripts/requirements.txt
 python scripts/extract_text.py
 python scripts/build_vector_db.py
 ```
@@ -117,6 +130,7 @@ Scanned PDFs need OCR first, because the script only reads text that is already 
 
 ## Limitations
 
-- This is a learning project meant to run on your own computer. It uses Flask's development server and `/ask` works without a login, so don't put it on a public server.
+- This is a learning project. Anyone can create an account on a public site, and there is no limit on login attempts or on questions per user.
+- `python app.py` starts Flask's development server, which is only for your own computer. On a PC, `/ask` works without a login.
 - Answers are only as current as the PDFs. Confirm eligibility and deadlines with the official scheme website.
 - The documents and the interface are in English only.

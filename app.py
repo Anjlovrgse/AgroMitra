@@ -4,14 +4,15 @@ Flask API for Government Scheme Advisor
 RESTful API for RAG-based scheme recommendations
 """
 
-from flask import Flask, request, jsonify
+from contextlib import contextmanager
+from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
 import os
 import json
 import pickle
+import hashlib
 import re
 import secrets
-from sentence_transformers import SentenceTransformer
 import faiss
 from dotenv import load_dotenv
 import sys
@@ -19,6 +20,7 @@ import sqlite3
 from datetime import datetime
 from werkzeug.security import generate_password_hash, check_password_hash
 from itsdangerous import URLSafeTimedSerializer, BadSignature
+from embedder import Embedder, MODEL_NAME
 
 # Try to import Groq
 try:
@@ -42,17 +44,27 @@ CORS(app)  # Enable CORS for frontend
 # =============================================
 # Base directory of this script
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-VECTOR_DB_PATH = os.path.join(BASE_DIR, "../data/vector_db/")
-EMBEDDINGS_MODEL = "all-MiniLM-L6-v2"
+VECTOR_DB_PATH = os.path.join(BASE_DIR, "data", "vector_db")
+FRONTEND_PATH = os.path.join(BASE_DIR, "frontend")
 TOP_K = 4
 MAX_TOP_K = 20
 # Groq retires models regularly; set GROQ_MODEL in .env to switch without a code change.
 # Current list: https://console.groq.com/docs/models
 GROQ_MODEL = os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
 
-# Signs login tokens. Without SECRET_KEY in .env, users must log in again after a restart.
+# Accounts and history: Postgres when DATABASE_URL is set (online), otherwise a local SQLite file.
+DATABASE_URL = os.getenv("DATABASE_URL") or os.getenv("POSTGRES_URL")
+SQLITE_PATH = os.path.join(VECTOR_DB_PATH, "search_history.db")
+ON_VERCEL = bool(os.getenv("VERCEL"))
+
+# Signs login tokens. Vercel runs several copies of the app that must share one key, so without
+# SECRET_KEY it is derived from the private database address. On a PC with neither, a new key is
+# made at each start and users must log in again.
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY and DATABASE_URL:
+    SECRET_KEY = hashlib.sha256(f"agromitra-login:{DATABASE_URL}".encode()).hexdigest()
 TOKEN_MAX_AGE = 7 * 24 * 60 * 60  # seconds
-token_serializer = URLSafeTimedSerializer(os.getenv("SECRET_KEY") or secrets.token_hex(32), salt="login")
+token_serializer = URLSafeTimedSerializer(SECRET_KEY or secrets.token_hex(32), salt="login")
 
 # =============================================
 # GLOBAL VARIABLES
@@ -119,8 +131,8 @@ def initialize_rag_system():
             print(f"   ⚠️  Metadata not found (optional)")
         
         # 4. Load embedding model
-        print(f"🧠 Loading embedding model: {EMBEDDINGS_MODEL}...")
-        embedding_model = SentenceTransformer(EMBEDDINGS_MODEL)
+        print(f"🧠 Loading embedding model: {MODEL_NAME}...")
+        embedding_model = Embedder()
         print(f"   ✅ Embedding model loaded")
         
         # 5. Initialize Groq client (optional)
@@ -152,47 +164,68 @@ def initialize_rag_system():
         initialization_errors.append(error_msg)
         return False
 
-def init_db():
-    """Initialize SQLite database for search history and users"""
+tables_ready = False
+
+def create_tables(run):
+    """Create the users and history tables if they do not exist yet"""
+    id_column = "SERIAL PRIMARY KEY" if DATABASE_URL else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    run(f"""CREATE TABLE IF NOT EXISTS users
+            (id {id_column},
+             username TEXT UNIQUE NOT NULL,
+             password_hash TEXT NOT NULL,
+             created_at TEXT)""")
+    run(f"""CREATE TABLE IF NOT EXISTS history
+            (id {id_column},
+             timestamp TEXT,
+             user_id INTEGER,
+             question TEXT,
+             answer TEXT,
+             llm_used BOOLEAN,
+             FOREIGN KEY(user_id) REFERENCES users(id))""")
+
+@contextmanager
+def database():
+    """
+    Gives run(sql, values), which works the same on Postgres and SQLite.
+    Saves the changes at the end, or none of them if something fails.
+    """
+    global tables_ready
+    if ON_VERCEL and not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL is not set")  # Vercel would not keep a SQLite file
+    if DATABASE_URL:
+        import psycopg
+        from psycopg.rows import dict_row
+        conn = psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15, prepare_threshold=None)
+        run = lambda sql, values=(): conn.execute(sql.replace("?", "%s"), values)
+    else:
+        conn = sqlite3.connect(SQLITE_PATH)
+        conn.row_factory = sqlite3.Row
+        run = conn.execute
     try:
-        os.makedirs(os.path.dirname(VECTOR_DB_PATH), exist_ok=True)
-        db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
-        conn = sqlite3.connect(db_path)
-        c = conn.cursor()
-        
-        # Create users table
-        c.execute('''CREATE TABLE IF NOT EXISTS users
-                     (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                      username TEXT UNIQUE NOT NULL,
-                      password_hash TEXT NOT NULL,
-                      created_at TEXT)''')
-                      
-        # Create history table
-        c.execute('''CREATE TABLE IF NOT EXISTS history
-                     (id INTEGER PRIMARY KEY AUTOINCREMENT,
-                      timestamp TEXT,
-                      user_id INTEGER,
-                      question TEXT,
-                      answer TEXT,
-                      llm_used BOOLEAN,
-                      FOREIGN KEY(user_id) REFERENCES users(id))''')
-                      
+        if not tables_ready:
+            create_tables(run)
+            conn.commit()
+            tables_ready = True
+        yield run
         conn.commit()
+    finally:
         conn.close()
-        print("   ✅ SQLite database (users & history) initialized")
-    except Exception as e:
-        print(f"   ⚠️  Could not initialize database: {e}")
+
+def accounts_error(e):
+    """Response for a failed database call. The details go to the log, not to the visitor."""
+    print(f"Database error: {type(e).__name__}: {e}")
+    if ON_VERCEL and not DATABASE_URL:
+        message = "Accounts are not set up yet: this site has no database connected."
+    else:
+        message = "Accounts are unavailable right now. Try again in a minute."
+    return jsonify({"success": False, "error": message}), 503
 
 def save_to_history(user_id, question, answer, llm_used):
     """Save a search query and answer to the database"""
     try:
-        db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
-        conn = sqlite3.connect(db_path)
-        c = conn.cursor()
-        c.execute("INSERT INTO history (timestamp, user_id, question, answer, llm_used) VALUES (?, ?, ?, ?, ?)",
-                  (datetime.now().isoformat(), user_id, question, answer, llm_used))
-        conn.commit()
-        conn.close()
+        with database() as run:
+            run("INSERT INTO history (timestamp, user_id, question, answer, llm_used) VALUES (?, ?, ?, ?, ?)",
+                (datetime.now().isoformat(), user_id, question, answer, llm_used))
     except Exception as e:
         print(f"Error saving history: {e}")
 
@@ -217,7 +250,6 @@ def current_user_id():
     return token_serializer.loads(header[len("Bearer "):], max_age=TOKEN_MAX_AGE)
 
 # Initialize on startup
-init_db()
 rag_ready = initialize_rag_system()
 
 # =============================================
@@ -239,7 +271,7 @@ def search_chunks(query, top_k=3):
                              " Land Ownership Documents, Bank Passbook")
             
         query_embedding = embedding_model.encode([search_query])
-        distances, indices = faiss_index.search(query_embedding.astype('float32'), top_k)
+        distances, indices = faiss_index.search(query_embedding, top_k)
         
         results = []
         for i, idx in enumerate(indices[0]):
@@ -332,8 +364,7 @@ Answer:"""
         return {
             "answer": "The AI answer service is unavailable right now. Here are relevant excerpts from the scheme documents:",
             "context": [c["chunk"][:300] + "..." if len(c["chunk"]) > 300 else c["chunk"] for c in context_chunks],
-            "llm_used": False,
-            "error": str(e)
+            "llm_used": False
         }
 
 # =============================================
@@ -342,9 +373,12 @@ Answer:"""
 
 @app.route('/')
 def home():
-    """
-    Home endpoint - API info
-    """
+    """The web page"""
+    return send_from_directory(FRONTEND_PATH, "index.html")
+
+@app.route('/api')
+def api_info():
+    """API info"""
     return jsonify({
         "message": "AgroMitra API",
         "version": "1.0",
@@ -356,7 +390,8 @@ def home():
             "llm_available": groq_client is not None
         },
         "endpoints": {
-            "/": "GET - API information",
+            "/": "GET - The web page",
+            "/api": "GET - API information",
             "/health": "GET - Health check",
             "/register": "POST - Create a new user account",
             "/login": "POST - Login via username and password",
@@ -404,32 +439,22 @@ def register():
         return jsonify({"success": False, "error": "Username needs at least 3 characters and password at least 4"}), 400
         
     try:
-        db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
-        conn = sqlite3.connect(db_path)
-        c = conn.cursor()
-        
-        # Check if username exists
-        c.execute("SELECT id FROM users WHERE username = ?", (username,))
-        if c.fetchone():
-            conn.close()
-            return jsonify({"success": False, "error": "Username already taken"}), 409
-            
-        hashed_pw = generate_password_hash(password)
-        c.execute("INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
-                  (username, hashed_pw, datetime.now().isoformat()))
-        conn.commit()
-        user_id = c.lastrowid
-        conn.close()
-        
-        return jsonify({
-            "success": True, 
-            "message": "Registration successful",
-            "user": {"id": user_id, "username": username},
-            "token": token_serializer.dumps(user_id)
-        }), 201
-        
+        with database() as run:
+            user = run("INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)"
+                       " ON CONFLICT (username) DO NOTHING RETURNING id",
+                       (username, generate_password_hash(password), datetime.now().isoformat())).fetchone()
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        return accounts_error(e)
+    
+    if user is None:
+        return jsonify({"success": False, "error": "Username already taken"}), 409
+    
+    return jsonify({
+        "success": True,
+        "message": "Registration successful",
+        "user": {"id": user["id"], "username": username},
+        "token": token_serializer.dumps(user["id"])
+    }), 201
 
 @app.route('/login', methods=['POST'])
 def login():
@@ -441,27 +466,20 @@ def login():
         return jsonify({"success": False, "error": "Missing username or password"}), 400
     
     try:
-        db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
-        conn = sqlite3.connect(db_path)
-        conn.row_factory = sqlite3.Row
-        c = conn.cursor()
-        
-        c.execute("SELECT id, username, password_hash FROM users WHERE username = ?", (username,))
-        user = c.fetchone()
-        conn.close()
-        
-        if user and check_password_hash(user['password_hash'], password):
-            return jsonify({
-                "success": True, 
-                "message": "Login successful",
-                "user": {"id": user['id'], "username": user['username']},
-                "token": token_serializer.dumps(user['id'])
-            }), 200
-        else:
-            return jsonify({"success": False, "error": "Invalid username or password"}), 401
-            
+        with database() as run:
+            user = run("SELECT id, username, password_hash FROM users WHERE username = ?", (username,)).fetchone()
     except Exception as e:
-        return jsonify({"success": False, "error": str(e)}), 500
+        return accounts_error(e)
+    
+    if user is None or not check_password_hash(user["password_hash"], password):
+        return jsonify({"success": False, "error": "Invalid username or password"}), 401
+    
+    return jsonify({
+        "success": True,
+        "message": "Login successful",
+        "user": {"id": user["id"], "username": user["username"]},
+        "token": token_serializer.dumps(user["id"])
+    }), 200
 
 @app.route('/ask', methods=['POST'])
 def ask():
@@ -488,6 +506,9 @@ def ask():
             }), 400
         
         user_id = current_user_id()  # None when asking without logging in
+        if user_id is None and ON_VERCEL:
+            # Online, strangers could otherwise use up the Groq allowance
+            return jsonify({"success": False, "error": "Log in to ask a question."}), 401
         
         if not question:
             return jsonify({
@@ -525,17 +546,15 @@ def ask():
             "similarity_scores": [chunk["score"] for chunk in relevant_chunks]
         }
         
-        if "error" in result:
-            response["llm_error"] = result["error"]
-        
         return jsonify(response), 200
     
     except BadSignature:
         return jsonify({"success": False, "error": "Session expired. Please log in again."}), 401
     except Exception as e:
+        print(f"Error answering question: {e}")
         return jsonify({
             "success": False,
-            "error": f"Internal server error: {str(e)}"
+            "error": "Something went wrong. Try asking again."
         }), 500
 
 @app.route('/search', methods=['POST'])
@@ -578,9 +597,10 @@ def search():
         }), 200
     
     except Exception as e:
+        print(f"Error searching: {e}")
         return jsonify({
             "success": False,
-            "error": str(e)
+            "error": "Something went wrong. Try searching again."
         }), 500
 
 @app.route('/history', methods=['GET'])
@@ -593,16 +613,12 @@ def get_history():
         if user_id is None:
             return jsonify({"success": False, "error": "Login required"}), 401
         
-        db_path = os.path.join(os.path.dirname(VECTOR_DB_PATH), 'search_history.db')
-        conn = sqlite3.connect(db_path)
-        conn.row_factory = sqlite3.Row
-        c = conn.cursor()
-        
         # Get optional limit, default to 50
         limit = max(1, min(request.args.get('limit', 50, type=int), 200))
         
-        c.execute("SELECT * FROM history WHERE user_id = ? ORDER BY timestamp DESC LIMIT ?", (user_id, limit))
-        rows = c.fetchall()
+        with database() as run:
+            rows = run("SELECT * FROM history WHERE user_id = ? ORDER BY timestamp DESC LIMIT ?",
+                       (user_id, limit)).fetchall()
         
         history = []
         for row in rows:
@@ -613,8 +629,6 @@ def get_history():
                 "answer": row["answer"],
                 "llm_used": bool(row["llm_used"])
             })
-            
-        conn.close()
         
         return jsonify({
             "success": True,
@@ -625,10 +639,7 @@ def get_history():
     except BadSignature:
         return jsonify({"success": False, "error": "Session expired. Please log in again."}), 401
     except Exception as e:
-        return jsonify({
-            "success": False,
-            "error": str(e)
-        }), 500
+        return accounts_error(e)
 
 @app.route('/stats')
 def stats():
@@ -647,7 +658,7 @@ def stats():
             "total_chunks": len(chunks) if chunks else 0,
             "vector_dimension": metadata.get('embedding_dimension') if metadata else None,
             "chunk_size": metadata.get('chunk_size') if metadata else None,
-            "embedding_model": EMBEDDINGS_MODEL
+            "embedding_model": MODEL_NAME
         },
         "api": {
             "llm_available": groq_client is not None,
@@ -669,7 +680,7 @@ def not_found(e):
     return jsonify({
         "success": False,
         "error": "Endpoint not found",
-        "available_endpoints": ["/", "/health", "/ask", "/search", "/stats"]
+        "available_endpoints": ["/", "/api", "/health", "/ask", "/search", "/stats"]
     }), 404
 
 @app.errorhandler(500)
@@ -703,10 +714,10 @@ if __name__ == '__main__':
         print(f"\n📊 Database Statistics:")
         print(f"   - Chunks: {len(chunks)}")
         print(f"   - Vectors: {faiss_index.ntotal}")
-        print(f"   - Model: {EMBEDDINGS_MODEL}")
+        print(f"   - Model: {MODEL_NAME}")
         print(f"   - LLM: {f'Groq {GROQ_MODEL} ✅' if groq_client else 'Not available ⚠️'}")
         print(f"\n🌐 API Endpoints:")
-        print(f"   - GET  /         - API info")
+        print(f"   - GET  /         - Web page")
         print(f"   - GET  /health   - Health check")
         print(f"   - POST /register - Create user")
         print(f"   - POST /login    - Authenticate user")
@@ -714,7 +725,7 @@ if __name__ == '__main__':
         print(f"   - POST /search   - Search only")
         print(f"   - GET  /history  - View search history")
         print(f"   - GET  /stats    - Statistics")
-        print(f"\n🚀 Server running on: http://127.0.0.1:5000")
+        print(f"\n🚀 Open in your browser: http://127.0.0.1:5000")
         print(f"   Press Ctrl+C to stop")
         print("="*60 + "\n")
     

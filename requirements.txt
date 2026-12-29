@@ -1,35 +1,20 @@
-# Module 1: Government Scheme Advisor - Dependencies
+# What the app needs to run, on a PC (Python 3.10 to 3.12) or on Vercel.
+# The scripts for rebuilding the index need scripts/requirements.txt as well.
 
-# Core RAG Framework
-langchain==0.1.0
-langchain-community==0.0.13
+# Web server
+Flask==3.0.0
+flask-cors==4.0.0
+python-dotenv==1.0.0
 
-# Vector Database
-faiss-cpu==1.7.4
+# Search
+faiss-cpu==1.9.0.post1
+numpy==1.26.4
+onnxruntime==1.20.1
+tokenizers==0.20.3
 
-# Embeddings
-sentence-transformers==2.2.2
-# sentence-transformers 2.2.2 fails to import with newer versions of these two
-transformers==4.41.0
-huggingface-hub==0.23.0
-
-# PDF Processing
-PyPDF2==3.0.1
-pdfplumber==0.10.3
-
-# LLM Integration (Free!)
+# Written answers
 groq==0.4.2
 httpx==0.27.0  # groq 0.4.2 fails to start with httpx 0.28+
 
-# Web Framework
-Flask==3.0.0
-flask-cors==4.0.0
-
-# Utilities
-python-dotenv==1.0.0
-requests==2.31.0  # used by scripts/test_api.py
-numpy==1.24.3
-tiktoken==0.5.2
-
-# Optional: For better PDF extraction
-pypdf==3.17.4
+# Online database (a PC uses SQLite instead)
+psycopg[binary]==3.2.3

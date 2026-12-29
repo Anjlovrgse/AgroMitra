@@ -204,8 +204,7 @@ def main():
                         print(f"   - {txt_file.name} ({size:.1f} KB)")
             
             print(f"\n🚀 Next step: Build vector database")
-            print(f"   cd scripts")
-            print(f"   python build_vector_db.py")
+            print(f"   python scripts/build_vector_db.py")
             print("="*60 + "\n")
             
         except Exception as e:
