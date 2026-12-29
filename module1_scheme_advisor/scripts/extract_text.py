@@ -1,7 +1,7 @@
 """
 Step 1: Extract Text from Government Scheme PDFs
 ================================================
-Updated for: Farming Scemed.pdf and farmerbook.pdf
+Reads the PDFs listed in target_pdfs from data/schemes/
 """
 
 import os
@@ -11,9 +11,10 @@ from pathlib import Path
 # =============================================
 # CONFIGURATION
 # =============================================
-PDF_FOLDER = "../data/schemes/"  # Folder containing PDFs
-OUTPUT_FOLDER = "../data/processed/"  # Where to save extracted text
-OUTPUT_FILE = "../data/processed/schemes_text.txt"  # Combined text file
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PDF_FOLDER = os.path.join(BASE_DIR, "../data/schemes/")  # Folder containing PDFs
+OUTPUT_FOLDER = os.path.join(BASE_DIR, "../data/processed/")  # Where to save extracted text
+OUTPUT_FILE = os.path.join(BASE_DIR, "../data/processed/schemes_text.txt")  # Combined text file
 
 # Create output folder if it doesn't exist
 os.makedirs(OUTPUT_FOLDER, exist_ok=True)
@@ -43,7 +44,7 @@ def extract_text_from_pdf(pdf_path):
                     
                     if page_text and page_text.strip():
                         text += page_text
-                        text += "\n\n--- Page Break ---\n\n"
+                        text += "\n\n"
                         print(f"   ✓ Extracted page {page_num + 1}/{num_pages}")
                     else:
                         print(f"   ⚠️  Page {page_num + 1} appears empty")
@@ -95,7 +96,7 @@ def main():
     os.makedirs(OUTPUT_FOLDER, exist_ok=True)
     
     # Your specific PDF files
-    target_pdfs = ["Farming Scemed.pdf", "farmerbook.pdf", "Cultivation.pdf", "Paddy_schemes.pdf"]
+    target_pdfs = ["Farming Schemes.pdf", "farmerbook.pdf", "Cultivation.pdf", "Paddy_schemes.pdf", "New_schemes.pdf"]
     
     print(f"Looking for PDFs in: {PDF_FOLDER}")
     print(f"Target files: {', '.join(target_pdfs)}\n")
@@ -263,9 +264,10 @@ if __name__ == "__main__":
     print("\n💡 REMINDER: Place your PDFs in the correct location:")
     print(f"   {os.path.abspath(PDF_FOLDER)}")
     print("\n   Required files:")
-    print("   - Farming Scemed.pdf")
+    print("   - Farming Schemes.pdf")
     print("   - farmerbook.pdf")
     print("   - Cultivation.pdf")
     print("   - Paddy_schemes.pdf")
+    print("   - New_schemes.pdf")
     print("\n   After placing files, run this script again!")
     print()

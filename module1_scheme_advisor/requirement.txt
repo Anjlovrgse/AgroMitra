@@ -9,6 +9,9 @@ faiss-cpu==1.7.4
 
 # Embeddings
 sentence-transformers==2.2.2
+# sentence-transformers 2.2.2 fails to import with newer versions of these two
+transformers==4.41.0
+huggingface-hub==0.23.0
 
 # PDF Processing
 PyPDF2==3.0.1
@@ -16,6 +19,7 @@ pdfplumber==0.10.3
 
 # LLM Integration (Free!)
 groq==0.4.2
+httpx==0.27.0  # groq 0.4.2 fails to start with httpx 0.28+
 
 # Web Framework
 Flask==3.0.0
@@ -23,6 +27,7 @@ flask-cors==4.0.0
 
 # Utilities
 python-dotenv==1.0.0
+requests==2.31.0  # used by api/api_test_script
 numpy==1.24.3
 tiktoken==0.5.2
 

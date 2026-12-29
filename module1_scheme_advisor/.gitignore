@@ -16,3 +16,6 @@ venv/
 .ipynb_checkpoints/
 
 .env
+
+# User accounts and search history (private)
+data/vector_db/search_history.db
